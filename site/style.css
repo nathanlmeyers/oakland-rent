@@ -118,6 +118,14 @@ table{width:100%;border-collapse:collapse}
 th{text-align:left;font-size:11px;font-weight:400;letter-spacing:.1em;text-transform:uppercase;color:var(--mid);padding:0 14px 6px 0;border-bottom:1px solid var(--ink);white-space:nowrap}
 td{padding:8px 14px 8px 0;border-bottom:1px solid var(--hair);vertical-align:baseline;white-space:nowrap}
 td.r,th.r{text-align:right}
+/* sortable column headings */
+th .sort{display:inline-flex;align-items:baseline;gap:5px;font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;white-space:nowrap}
+th.r .sort{flex-direction:row-reverse}
+th .sort .ar{color:var(--faint);letter-spacing:0}
+th .sort:hover,th .sort.on{color:var(--ink)}
+th .sort:hover .ar,th .sort.on .ar{color:var(--ink)}
+th .sort.on{font-weight:700}
+th .sort:focus-visible{outline:1px solid var(--ink);outline-offset:3px}
 td:last-child,th:last-child{padding-right:0}
 td.wrap{white-space:normal}
 td a{text-decoration:underline;text-decoration-color:var(--hair);text-underline-offset:3px}

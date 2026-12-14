@@ -4,7 +4,8 @@
   const $ = (s, el) => (el || document).querySelector(s);
   const app = $("#app");
   let DB = null;
-  const state = { size: "all", range: "all", tab: "all", beds: "any", max: "", nb: "all", area: "core", shown: 40, bsize: "all", bsort: "price", fsize: "", open: {} };
+  const state = { size: "all", range: "all", tab: "all", beds: "any", max: "", nb: "all", area: "core", shown: 40, bsize: "all", fsize: "", open: {}, ball: false,
+    sort: { nb: ["median", "desc"], bld: ["nb", "asc"], units: ["price", "asc"] } };
 
   const fmt = n => n == null ? "—" : "$" + Math.round(n).toLocaleString();
   const day = d => { const [y, m, dd] = d.split("-").map(Number); return new Date(y, m - 1, dd); };
@@ -24,6 +25,26 @@
   /* ---------- shared pieces ---------- */
   // A change in price. Only decreases get colour (red); increases stay black.
   const delta = d => d == null ? "" : d === 0 ? `<span class="d flat">= $0</span>` : `<span class="d ${d < 0 ? "down" : "up"}">${d < 0 ? "▼" : "▲"} ${fmt(Math.abs(d))}</span>`;
+  // Sortable column headers. cols: [key, label, th class, first-click direction]; no direction = not sortable.
+  const sortTh = (table, cols) => cols.map(([key, label, cls, dir]) => {
+    const [k, d] = state.sort[table], on = k === key;
+    return dir ? `<th class="${cls || ""}" aria-sort="${on ? (d === "asc" ? "ascending" : "descending") : "none"}"><button class="sort${on ? " on" : ""}" data-sort="${table}:${key}:${dir}" title="Sort by ${esc(label.toLowerCase())}"><span>${label}</span><span class="ar">${on ? (d === "asc" ? "↑" : "↓") : "↕"}</span></button></th>` : `<th class="${cls || ""}">${label}</th>`;
+  }).join("");
+  // Sort rows by the active column of a table; rows with no value always go last.
+  const sortRows = (table, rows, vals) => {
+    const [k, d] = state.sort[table], f = vals[k], sign = d === "asc" ? 1 : -1;
+    return rows.slice().sort((a, b) => {
+      const x = f(a), y = f(b);
+      if (x == null || y == null) return (x == null) - (y == null);
+      return sign * (typeof x === "string" ? x.localeCompare(y, undefined, { numeric: true, sensitivity: "base" }) : x - y);
+    });
+  };
+  const wireSort = render => app.querySelectorAll("button[data-sort]").forEach(btn => btn.onclick = () => {
+    const [t, k, dir] = btn.dataset.sort.split(":"), cur = state.sort[t];
+    state.sort[t] = cur[0] === k ? [k, cur[1] === "asc" ? "desc" : "asc"] : [k, dir];
+    render();
+    const again = app.querySelector(`button[data-sort^="${t}:${k}:"]`); if (again) again.focus({ preventScroll: true });
+  });
   const seg = (name, items, cur) => `<div class="seg" data-seg="${name}">${items.map(([k, l]) => `<button data-v="${k}" class="${k === cur ? "on" : ""}" aria-pressed="${k === cur}">${l}</button>`).join("")}</div>`;
   const stat = (n, label, cls) => `<div class="stat ${cls || ""}"><div class="n">${n}</div><div class="l">${label}</div></div>`;
 
@@ -132,8 +153,14 @@
       hl("cheapest new", H.cheapest_new, H.cheapest_new ? `<b>${fmt(H.cheapest_new.price)}</b>` : ""),
     ].join("");
 
-    const nbRows = m.neighborhoods.map(n => { const s = nbSeries(n, "all").filter(p => p[1] != null); return { n, now: DB.nb_now[n], s, chg: s.length > 1 ? s[s.length - 1][1] - s[0][1] : null }; })
-      .sort((a, b) => (b.now.all || 0) - (a.now.all || 0));
+    const nbRows = sortRows("nb", m.neighborhoods.map(n => { const s = nbSeries(n, "all").filter(p => p[1] != null); return { n, now: DB.nb_now[n], s, chg: s.length > 1 ? s[s.length - 1][1] - s[0][1] : null }; }),
+      { name: r => r.n, units: r => DB.nb_counts[r.n], s0: r => r.now["0"], s1: r => r.now["1"], s2: r => r.now["2"], median: r => r.now.all, chg: r => r.chg });
+    // Buildings table: listed order is by neighborhood, then name; other sorts keep that order for ties.
+    // 30-day change is averaged over the apartments listed now, so large and small buildings compare.
+    const avg30 = b => b.units_now ? Math.round(b.net30 / b.units_now) : null;
+    const bldRows = sortRows("bld", DB.buildings, { name: b => b.name, nb: b => { const i = m.neighborhoods.indexOf(b.nb); return i < 0 ? null : i; },
+      units: b => b.units_now || null, from: b => b.min_price, avg: b => avg30(b) });
+    const bldShown = state.ball ? bldRows : bldRows.slice(0, 40);
 
     app.innerHTML = `
     <p class="status">snapshot ${m.last} · ${m.units_now.toLocaleString()} units · ${m.buildings_now} buildings · ${m.neighborhoods.length} neighborhoods · weekly since ${m.first}</p>
@@ -156,10 +183,10 @@
     <section>
       <h2>By neighborhood</h2>
       <div class="scroll"><table>
-        <thead><tr><th>Neighborhood</th><th class="r">Units</th><th class="r opt">Studio</th><th class="r opt">1 bed</th><th class="r opt">2 bed</th><th class="r">Median</th><th class="opt">Trend</th><th class="r">Change</th></tr></thead>
+        <thead><tr>${sortTh("nb", [["name", "Neighborhood", "", "asc"], ["units", "Units", "r", "desc"], ["s0", "Studio", "r opt", "desc"], ["s1", "1 bed", "r opt", "desc"], ["s2", "2 bed", "r opt", "desc"], ["median", "Median", "r", "desc"], ["", "Trend", "opt"], ["chg", "Change", "r", "asc"]])}</tr></thead>
         <tbody>${nbRows.map(r => `<tr><td><a href="#/a/${encodeURIComponent(r.n)}" title="Chart ${esc(r.n)}">${esc(r.n)}</a></td><td class="r muted">${DB.nb_counts[r.n]}</td><td class="r opt">${fmt(r.now["0"])}</td><td class="r opt">${fmt(r.now["1"])}</td><td class="r opt">${fmt(r.now["2"])}</td><td class="r"><b>${fmt(r.now.all)}</b></td><td class="opt">${spark(r.s)}</td><td class="r">${r.chg == null ? `<span class="faint">—</span>` : delta(r.chg)}</td></tr>`).join("")}</tbody>
       </table></div>
-      <p class="note">Median asking rent per neighborhood. Change is since each neighborhood's first snapshot. Select a name to chart it above.</p>
+      <p class="note">Median asking rent per neighborhood. Change is since each neighborhood's first snapshot. Select a name to chart it above, or a column heading to sort.</p>
     </section>
 
     <details class="fold" data-fold="changes" ${state.open.changes ? "open" : ""}>
@@ -176,7 +203,12 @@
 
     <details class="fold" data-fold="buildings" ${state.open.buildings ? "open" : ""}>
       <summary><h2>Buildings <span class="n">${DB.buildings.length}</span></h2></summary>
-      <div class="bld">${m.neighborhoods.map(n => `<section><h3>${n}</h3>${DB.buildings.filter(b => b.nb === n).map(b => `<a href="#/b/${b.slug}"><span>${esc(b.name)}</span><span class="lead"></span><span>${b.units_now ? `${b.units_now} from ${fmt(b.min_price)}` : "none listed"}</span></a>`).join("")}</section>`).join("")}</div>
+      <div class="scroll"><table>
+        <thead><tr>${sortTh("bld", [["name", "Building", "", "asc"], ["nb", "Neighborhood", "opt", "asc"], ["units", "Listed", "r opt", "desc"], ["from", "From", "r", "asc"], ["avg", "30-day avg", "r", "asc"]])}</tr></thead>
+        <tbody>${bldShown.map(b => `<tr class="link" data-href="#/b/${b.slug}"><td class="wrap"><a href="#/b/${b.slug}">${esc(b.name)}</a></td><td class="opt muted">${esc(b.nb || "")}</td><td class="r opt muted">${b.units_now || `<span class="faint">—</span>`}</td><td class="r">${b.units_now ? `<b>${fmt(b.min_price)}</b>` : `<span class="faint">none</span>`}</td><td class="r">${avg30(b) ? delta(avg30(b)) : `<span class="faint">—</span>`}</td></tr>`).join("")}</tbody>
+      </table></div>
+      ${bldRows.length > bldShown.length ? `<p class="more"><button class="btn" data-ball>show all ${bldRows.length}</button></p>` : ""}
+      <p class="note">From is the cheapest apartment listed now. 30-day avg is the average change in asking rent per listed apartment over the last 30 days. Select a column heading to sort.</p>
     </details>`;
 
     app.querySelectorAll("details[data-fold]").forEach(el => el.addEventListener("toggle", () => { state.open[el.dataset.fold] = el.open; }));
@@ -187,13 +219,17 @@
     });
     app.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { state.tab = b.dataset.tab; state.shown = 40; home(); });
     const more = $("[data-more]", app); if (more) more.onclick = () => { state.shown += 60; home(); };
+    const ball = $("[data-ball]", app); if (ball) ball.onclick = () => { state.ball = true; home(); };
+    wireSort(home);
+    app.querySelectorAll("tr.link").forEach(tr => tr.onclick = e => { if (!e.target.closest("a")) location.hash = tr.dataset.href; });
   }
 
   /* ---------- building ---------- */
   function building(slug) {
     const b = bslug()[slug]; if (!b) return notFound();
     const units = b.units.map(k => [k, DB.units[k]]).filter(x => x[1].active && (state.bsize === "all" || sizeKey(x[1].beds) === state.bsize));
-    units.sort((a, c) => state.bsort === "price" ? a[1].now - c[1].now : state.bsort === "drop" ? (a[1].now - a[1].orig) - (c[1].now - c[1].orig) : (c[1].last > a[1].last ? 1 : -1));
+    const unitRows = sortRows("units", units, { unit: x => x[1].n == null ? null : String(x[1].n), size: x => x[1].beds == null ? null : x[1].beds * 1e5 + (x[1].sqft || 0),
+      price: x => x[1].now, drop: x => x[1].h.length < 2 ? null : x[1].now - x[1].orig, low: x => x[1].low });
     const rented = b.rented.map(k => [k, DB.units[k]]);
     const plural = s => s === "0" ? "studios" : s + "-beds";
     const cmp = ["0", "1", "2"].map(s => { const a = b.med[s], p = b.med_prev[s]; if (a == null || p == null) return null; return `<li><span class="k">${plural(s)}</span><span class="lead"></span><span class="v">${fmt(p)} → <b>${fmt(a)}</b> ${delta(a - p)}</span></li>`; }).filter(Boolean);
@@ -218,10 +254,9 @@
     <section><h2>Last 30 days</h2><div class="stats">${stat(b.units_now, "listed now")}${stat(b.stats30.cut, "price cuts", "down")}${stat(b.stats30.increase, "price increases")}${stat(b.stats30.rented, "rented")}</div></section>
     ${cmp.length ? `<section><h2>Median vs. a week ago</h2><ul class="ledger">${cmp.join("")}</ul></section>` : ""}
     <section><h2>Apartments</h2>
-      <div class="row between" style="margin-bottom:14px">${seg("bsize", [["all", `all ${b.units_now}`], ...SIZES.slice(1).filter(s => b.sizes[s[0]]).map(s => [s[0], `${s[1]} ${b.sizes[s[0]]}`])], state.bsize)}
-      <select data-f="bsort" aria-label="Sort apartments"><option value="price" ${state.bsort === "price" ? "selected" : ""}>lowest price</option><option value="drop" ${state.bsort === "drop" ? "selected" : ""}>biggest drop</option><option value="recent" ${state.bsort === "recent" ? "selected" : ""}>recently changed</option></select></div>
-      ${units.length ? `<div class="scroll"><table><thead><tr><th>Unit</th><th>Size</th><th class="opt">History</th><th class="r">Asking</th><th class="r">Vs. original</th><th class="r opt">Lowest</th></tr></thead><tbody>
-      ${units.map(([k, u]) => { const d = u.now - u.orig; return `<tr class="link" data-href="${unitHref(k)}"><td><b>${u.n ? "#" + esc(u.n) : "—"}</b></td><td class="wrap">${[sizeName(u.beds), u.sqft ? u.sqft.toLocaleString() + " sq ft" : null].filter(Boolean).join(" · ")}${u.offers && u.offers.length ? ` <span class="tag muted" title="${esc(u.offers[0])}">${esc(shortOffer(u.offers[0]))}</span>` : ""}</td><td class="opt">${spark(u.h)}</td><td class="r"><b>${fmt(u.now)}</b></td><td class="r">${u.h.length < 2 ? `<span class="faint">new</span>` : delta(d)}</td><td class="r opt">${fmt(u.low)}</td></tr>`; }).join("")}</tbody></table></div>` : `<div class="empty">no apartments listed right now.</div>`}
+      <div class="row between" style="margin-bottom:14px">${seg("bsize", [["all", `all ${b.units_now}`], ...SIZES.slice(1).filter(s => b.sizes[s[0]]).map(s => [s[0], `${s[1]} ${b.sizes[s[0]]}`])], state.bsize)}</div>
+      ${units.length ? `<div class="scroll"><table><thead><tr>${sortTh("units", [["unit", "Unit", "", "asc"], ["size", "Size", "", "asc"], ["", "History", "opt"], ["price", "Asking", "r", "asc"], ["drop", "Vs. original", "r", "asc"], ["low", "Lowest", "r opt", "asc"]])}</tr></thead><tbody>
+      ${unitRows.map(([k, u]) => { const d = u.now - u.orig; return `<tr class="link" data-href="${unitHref(k)}"><td><b>${u.n ? "#" + esc(u.n) : "—"}</b></td><td class="wrap">${[sizeName(u.beds), u.sqft ? u.sqft.toLocaleString() + " sq ft" : null].filter(Boolean).join(" · ")}${u.offers && u.offers.length ? ` <span class="tag muted" title="${esc(u.offers[0])}">${esc(shortOffer(u.offers[0]))}</span>` : ""}</td><td class="opt">${spark(u.h)}</td><td class="r"><b>${fmt(u.now)}</b></td><td class="r">${u.h.length < 2 ? `<span class="faint">new</span>` : delta(d)}</td><td class="r opt">${fmt(u.low)}</td></tr>`; }).join("")}</tbody></table></div>` : `<div class="empty">no apartments listed right now.</div>`}
     </section>
     ${floorRows.length > 1 ? `<section><h2>Lowest asking by size</h2>
       ${fPts.length > 2 ? `<div class="row between">${seg("fsize", fSizes.map(([k, l]) => [k, `${l} ${fCount(k)}`]), state.fsize)}</div>${lineChart(fPts, { label: `lowest asking, ${SIZES.find(x => x[0] === state.fsize)[1]}` })}` : ""}
@@ -230,7 +265,7 @@
     ${nbc.length ? `<section><h2>Compared with ${esc(b.nb)}</h2><ul class="ledger">${nbc.join("")}</ul></section>` : ""}
     ${rented.length ? `<section><h2>Recently rented (${rented.length})</h2><ul class="ledger">${rented.map(([k, u]) => `<li><a href="${unitHref(k)}"><b>${u.n ? "#" + esc(u.n) : "unit"}</b> <span class="meta">${sizeName(u.beds)}</span></a><span class="lead"></span><span class="v">${fmt(u.h[u.h.length - 1][1])} <span class="faint">· last seen ${fmtDate(u.last)}</span></span></li>`).join("")}</ul></section>` : ""}`;
     app.querySelectorAll("[data-seg] button").forEach(btn => btn.onclick = () => { state[btn.closest("[data-seg]").dataset.seg] = btn.dataset.v; building(slug); });
-    $("select[data-f=bsort]", app).onchange = e => { state.bsort = e.target.value; building(slug); };
+    wireSort(() => building(slug));
     app.querySelectorAll("tr.link").forEach(tr => tr.onclick = () => location.hash = tr.dataset.href);
     drawMap(b);
   }
