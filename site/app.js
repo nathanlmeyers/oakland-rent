@@ -1,0 +1,249 @@
+/* oakland/rent: client-side rendering of site/data/db.json */
+(function () {
+  "use strict";
+  const $ = (s, el) => (el || document).querySelector(s);
+  const app = $("#app");
+  let DB = null;
+  const state = { size: "all", range: "all", tab: "all", beds: "any", max: "", nb: "all", area: "core", shown: 40, bsize: "all", bsort: "price" };
+
+  const fmt = n => n == null ? "—" : "$" + Math.round(n).toLocaleString();
+  const day = d => { const [y, m, dd] = d.split("-").map(Number); return new Date(y, m - 1, dd); };
+  const fmtDate = d => day(d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const fmtDateY = d => day(d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const fmtDay = d => day(d).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  const sizeName = b => b == null ? "" : b === 0 ? "Studio" : b >= 3 ? "3+ bed" : b + " bed";
+  const sizeKey = b => b == null ? null : b >= 3 ? "3" : String(Math.floor(b));
+  const SIZES = [["all", "all sizes"], ["0", "studio"], ["1", "1 bed"], ["2", "2 bed"], ["3", "3+ bed"]];
+  const shortOffer = t => { const m = /(up to )?(\d+|one|two|three|four|six|eight)\s*(weeks?|months?)\s*free/i.exec(t); return m ? m[0].replace(/\s+/g, " ") : t.length > 34 ? t.slice(0, 32).replace(/\s+\S*$/, "") + "…" : t; };
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const bmap = () => Object.fromEntries(DB.buildings.map(b => [b.id, b]));
+  const bslug = () => Object.fromEntries(DB.buildings.map(b => [b.slug, b]));
+  const unitLabel = (u, b) => `<b>${esc(b ? b.name : "")}</b>${u.n ? ` <span class="un">#${esc(u.n)}</span>` : ""}`;
+  const unitHref = k => `#/u/${encodeURIComponent(k)}`;
+
+  /* ---------- shared pieces ---------- */
+  // A change in price. Only decreases get colour (red); increases stay black.
+  const delta = d => d == null ? "" : d === 0 ? `<span class="d flat">= $0</span>` : `<span class="d ${d < 0 ? "down" : "up"}">${d < 0 ? "▼" : "▲"} ${fmt(Math.abs(d))}</span>`;
+  const seg = (name, items, cur) => `<div class="seg" data-seg="${name}">${items.map(([k, l]) => `<button data-v="${k}" class="${k === cur ? "on" : ""}" aria-pressed="${k === cur}">${l}</button>`).join("")}</div>`;
+  const stat = (n, label, cls) => `<div class="stat ${cls || ""}"><div class="n">${n}</div><div class="l">${label}</div></div>`;
+
+  // Sparkline drawn with block characters, e.g. ▇▃▁▂ (last 16 points).
+  const BLOCKS = "▁▂▃▄▅▆▇█";
+  function spark(h) {
+    const pts = h.filter(p => p[1] != null).slice(-16);
+    if (pts.length < 2) return `<span class="spark faint" title="One snapshot so far">·</span>`;
+    const ys = pts.map(p => p[1]), y0 = Math.min(...ys), sp = Math.max(...ys) - y0;
+    return `<span class="spark" title="${fmt(ys[0])} on ${fmtDate(pts[0][0])} → ${fmt(ys[ys.length - 1])} on ${fmtDate(pts[pts.length - 1][0])}">${ys.map(v => BLOCKS[sp ? Math.round((v - y0) / sp * 7) : 3]).join("")}</span>`;
+  }
+
+  /* ---------- SVG line chart (single series; falling segments are red) ---------- */
+  function lineChart(points, opts) {
+    // points: [[dateStr, value], ...]
+    // Drawn at the container's real width so axis labels stay 11px on phones.
+    const W = Math.max(280, Math.min(992, app.clientWidth - 2 * parseFloat(getComputedStyle(app).paddingLeft))), H = W < 600 ? 200 : 250, P = { l: 56, r: 10, t: 12, b: 28 };
+    const pts = points.filter(p => p[1] != null);
+    if (pts.length === 0) return `<div class="empty">no data yet</div>`;
+    const xs = pts.map(p => day(p[0]).getTime()), ys = pts.map(p => p[1]);
+    let x0 = Math.min(...xs), x1 = Math.max(...xs); if (x0 === x1) { x0 -= 864e5 * 3; x1 += 864e5 * 3; }
+    let y0 = Math.min(...ys), y1 = Math.max(...ys); const pad = Math.max(50, (y1 - y0) * 0.25); y0 -= pad; y1 += pad;
+    const X = t => P.l + (t - x0) / (x1 - x0) * (W - P.l - P.r), Y = v => P.t + (1 - (v - y0) / (y1 - y0)) * (H - P.t - P.b);
+    const down = i => i > 0 && pts[i][1] < pts[i - 1][1];
+    const gy = []; for (let i = 0; i <= 4; i++) { const v = y0 + (y1 - y0) * i / 4; gy.push(`<line x1="${P.l}" x2="${W - P.r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${P.l - 10}" y="${Y(v) + 4}" text-anchor="end">${fmt(Math.round(v / 10) * 10)}</text>`); }
+    // Date labels: up to six, dropping any that would collide with the one to its right.
+    const n = Math.min(W < 600 ? 3 : 6, pts.length), idx = [...new Set(Array.from({ length: n }, (_, i) => Math.round(i * (pts.length - 1) / Math.max(1, n - 1))))];
+    const gx = []; let rightEdge = Infinity;
+    for (const k of idx.reverse()) { const x = X(xs[k]); if (rightEdge - x < 64) continue; rightEdge = x; gx.push(`<text x="${x}" y="${H - 6}" text-anchor="${k === pts.length - 1 && pts.length > 1 ? "end" : k === 0 && pts.length > 1 ? "start" : "middle"}">${fmtDate(pts[k][0])}</text>`); }
+    const ref = opts && opts.ref != null && opts.ref >= y0 && opts.ref <= y1 ? `<line class="ref" x1="${P.l}" x2="${W - P.r}" y1="${Y(opts.ref)}" y2="${Y(opts.ref)}"/>` : "";
+    const lines = pts.slice(1).map((p, j) => `<line class="ln${down(j + 1) ? " down" : ""}" x1="${X(xs[j]).toFixed(1)}" y1="${Y(pts[j][1]).toFixed(1)}" x2="${X(xs[j + 1]).toFixed(1)}" y2="${Y(p[1]).toFixed(1)}"/>`).join("");
+    const s = pts.length === 1 ? 8 : 6;
+    const dots = pts.length <= 60 ? pts.map((p, i) => `<rect class="pt${down(i) ? " down" : ""}" x="${(X(xs[i]) - s / 2).toFixed(1)}" y="${(Y(p[1]) - s / 2).toFixed(1)}" width="${s}" height="${s}"/>`).join("") : "";
+    const id = "c" + Math.random().toString(36).slice(2, 8);
+    setTimeout(() => wireHover(id, pts, xs, X, Y, P, W, H, opts && opts.label), 0);
+    return `<div class="chart" id="${id}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opts && opts.label || "Price over time")}">
+      <g class="axis">${gy.join("")}${gx.join("")}</g>${ref}${lines}${dots}
+      <line class="xh" x1="0" x2="0" y1="${P.t}" y2="${H - P.b}" style="display:none"/>
+      <rect x="${P.l}" y="${P.t}" width="${W - P.l - P.r}" height="${H - P.t - P.b}" fill="transparent"/></svg><div class="tip"></div></div>`;
+  }
+  function wireHover(id, pts, xs, X, Y, P, W, H, label) {
+    const root = document.getElementById(id); if (!root) return;
+    const svg = $("svg", root), tip = $(".tip", root), xh = $(".xh", root);
+    const move = e => {
+      const r = svg.getBoundingClientRect(), mx = (e.clientX - r.left) / r.width * W;
+      let k = 0, best = 1e18; xs.forEach((t, i) => { const d = Math.abs(X(t) - mx); if (d < best) { best = d; k = i; } });
+      const cx = X(xs[k]), cy = Y(pts[k][1]);
+      xh.setAttribute("x1", cx); xh.setAttribute("x2", cx); xh.style.display = "";
+      tip.style.display = "block"; tip.style.left = (cx / W * r.width) + "px"; tip.style.top = (cy / H * r.height) + "px";
+      tip.innerHTML = `<b>${fmt(pts[k][1])}</b> · ${fmtDateY(pts[k][0])}${label ? " · " + esc(label) : ""}`;
+    };
+    svg.addEventListener("mousemove", move);
+    svg.addEventListener("mouseleave", () => { tip.style.display = "none"; xh.style.display = "none"; });
+  }
+
+  function eventRow(e, B) {
+    const u = DB.units[e.unit_key], b = B[e.building_id];
+    const meta = [sizeName(e.beds), e.sqft ? e.sqft.toLocaleString() + " sq ft" : null, e.nb].filter(Boolean).join(" · ");
+    let chg = "", flag = "", price = "";
+    if (e.kind === "cut") { chg = `▼ ${fmt(-e.delta)}`; flag = e.lowest_yet ? `<span class="low">lowest yet</span>` : ""; price = `<s>${fmt(e.from)}</s> → <b>${fmt(e.price)}</b>`; }
+    else if (e.kind === "increase") { chg = `▲ ${fmt(e.delta)}`; price = `<s>${fmt(e.from)}</s> → <b>${fmt(e.price)}</b>`; }
+    else if (e.kind === "new" || e.kind === "relisted") { chg = `+ ${e.kind}`; price = `<b>${fmt(e.price)}</b>`; }
+    else { chg = "× rented"; price = `${fmt(e.price)} <span class="small">· last seen ${fmtDate(e.last_seen)}</span>`; }
+    return `<a class="ev ${e.kind}" href="${unitHref(e.unit_key)}"><span class="chg">${chg}</span><span class="who">${unitLabel(u, b)} <span class="meta">${esc(meta)}</span>${flag}</span><span class="price">${price}</span></a>`;
+  }
+
+  /* ---------- home ---------- */
+  function home() {
+    const m = DB.meta, B = bmap();
+    // Trend chart area: the Downtown Oakland core by default, or any single neighborhood.
+    const CORE = "Downtown Oakland";
+    if (state.area !== "core" && !DB.series_nb[state.area]) state.area = "core";
+    const areaName = state.area === "core" ? CORE : state.area;
+    const nbSeries = (n, size) => Object.entries(DB.series_nb[n] || {}).map(([d, v]) => [d, v[size]]);
+    const series = state.area === "core" ? Object.entries(DB.series).map(([d, v]) => [d, v[state.size]]) : nbSeries(state.area, state.size);
+    const cut = state.range === "all" ? 0 : day(m.last).getTime() - { "1m": 31, "3m": 92, "6m": 183 }[state.range] * 864e5;
+    const shown = series.filter(p => day(p[0]).getTime() >= cut);
+    const real = shown.filter(p => p[1] != null), first = real[0], last = real[real.length - 1];
+    const d = real.length > 1 ? last[1] - first[1] : null, pct = d != null ? d / first[1] * 100 : null;
+    const sizeLabel = SIZES.find(s => s[0] === state.size)[1];
+
+    const evs = DB.events.filter(e => (state.tab === "all" || e.kind === state.tab || (state.tab === "new" && e.kind === "relisted"))
+      && (state.beds === "any" || sizeKey(e.beds) === state.beds) && (!state.max || e.price <= +state.max) && (state.nb === "all" || e.nb === state.nb));
+    const counts = k => DB.events.filter(e => k === "all" || e.kind === k || (k === "new" && e.kind === "relisted")).length;
+    const groups = []; evs.slice(0, state.shown).forEach(e => { const g = groups[groups.length - 1]; if (g && g.d === e.date) g.items.push(e); else groups.push({ d: e.date, items: [e] }); });
+
+    const H = DB.highlights, s30 = DB.stats30;
+    const hl = (lbl, e, val) => e ? `<li><span class="k">${lbl}</span><a href="${unitHref(e.unit_key)}">${unitLabel(DB.units[e.unit_key], B[e.building_id])} <span class="meta">${esc([sizeName(e.beds), e.nb].filter(Boolean).join(" · "))}</span></a><span class="lead"></span><span class="v">${val}</span></li>` : "";
+    const hls = [
+      hl("biggest cut", H.biggest_cut, H.biggest_cut ? `${delta(H.biggest_cut.delta)} → <b>${fmt(H.biggest_cut.price)}</b>` : ""),
+      hl("new low price", H.new_low, H.new_low ? `<b>${fmt(H.new_low.price)}</b>` : ""),
+      hl("cheapest new", H.cheapest_new, H.cheapest_new ? `<b>${fmt(H.cheapest_new.price)}</b>` : ""),
+    ].join("");
+
+    const nbRows = m.neighborhoods.map(n => { const s = nbSeries(n, "all").filter(p => p[1] != null); return { n, now: DB.nb_now[n], s, chg: s.length > 1 ? s[s.length - 1][1] - s[0][1] : null }; })
+      .sort((a, b) => (b.now.all || 0) - (a.now.all || 0));
+
+    app.innerHTML = `
+    <p class="status">snapshot ${m.last} · ${m.units_now.toLocaleString()} units · ${m.buildings_now} buildings · ${m.neighborhoods.length} neighborhoods · weekly since ${m.first}</p>
+
+    <section class="hero">
+      <div class="label">Median asking rent / <select data-f="area" aria-label="Area for the trend chart"><option value="core">${CORE}</option>${m.neighborhoods.map(n => `<option ${state.area === n ? "selected" : ""}>${n}</option>`).join("")}</select></div>
+      <div class="hero-row"><div class="hero-num">${fmt(last && last[1])}</div>${d != null ? `<div class="hero-delta">${delta(d)}<span class="muted">${d < 0 ? "−" : d > 0 ? "+" : ""}${Math.abs(pct).toFixed(1)}% since ${fmtDateY(first[0])}</span></div>` : ""}</div>
+      <div class="row between">${seg("size", SIZES.slice(0, 4), state.size)}${seg("range", [["1m", "1m"], ["3m", "3m"], ["6m", "6m"], ["all", "all"]], state.range)}</div>
+      ${lineChart(shown, { label: `median, ${sizeLabel}` })}
+      <p class="note">${real.length < 2 ? (first ? `Only one snapshot of ${esc(areaName)} so far (${fmtDateY(first[0])}). The line fills in as weeks accumulate.` : `No ${sizeLabel} listings in ${esc(areaName)} in this period.`) : `Median asking rent, ${sizeLabel}, ${esc(areaName)}: ${fmt(first[1])} on ${fmtDateY(first[0])} → ${fmt(last[1])} on ${fmtDateY(last[0])}.`}</p>
+    </section>
+
+    <section>
+      <h2>Last 30 days</h2>
+      <div class="stats">${stat(m.units_now.toLocaleString(), "listed now")}${stat(s30.cut, "price cuts", "down")}${stat(s30.increase, "price increases")}${stat(s30.rented, "rented")}${stat(s30.new, "new listings")}</div>
+    </section>
+
+    ${hls ? `<section><h2>Highlights</h2><ul class="ledger hl">${hls}</ul></section>` : ""}
+
+    <section>
+      <h2>By neighborhood</h2>
+      <div class="scroll"><table>
+        <thead><tr><th>Neighborhood</th><th class="r">Units</th><th class="r opt">Studio</th><th class="r opt">1 bed</th><th class="r opt">2 bed</th><th class="r">Median</th><th class="opt">Trend</th><th class="r">Change</th></tr></thead>
+        <tbody>${nbRows.map(r => `<tr><td><a href="#/a/${encodeURIComponent(r.n)}" title="Chart ${esc(r.n)}">${esc(r.n)}</a></td><td class="r muted">${DB.nb_counts[r.n]}</td><td class="r opt">${fmt(r.now["0"])}</td><td class="r opt">${fmt(r.now["1"])}</td><td class="r opt">${fmt(r.now["2"])}</td><td class="r"><b>${fmt(r.now.all)}</b></td><td class="opt">${spark(r.s)}</td><td class="r">${r.chg == null ? `<span class="faint">—</span>` : delta(r.chg)}</td></tr>`).join("")}</tbody>
+      </table></div>
+      <p class="note">Median asking rent per neighborhood. Change is since each neighborhood's first snapshot. Select a name to chart it above.</p>
+    </section>
+
+    <section>
+      <h2>Price changes</h2>
+      <div class="filters">
+        <label>Beds<select data-f="beds">${[["any", "any size"], ...SIZES.slice(1)].map(([k, l]) => `<option value="${k}" ${state.beds === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+        <label>Max rent<select data-f="max"><option value="">no max</option>${[2000, 2500, 3000, 3500, 4000, 5000, 6000].map(v => `<option value="${v}" ${state.max == v ? "selected" : ""}>${fmt(v)}</option>`).join("")}</select></label>
+        <label>Neighborhood<select data-f="nb"><option value="all">all</option>${m.neighborhoods.map(n => `<option ${state.nb === n ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+      </div>
+      <div class="tabs">${[["all", "all"], ["cut", "cuts"], ["increase", "increases"], ["new", "new listings"], ["rented", "rented"]].map(([k, l]) => `<button data-tab="${k}" class="${state.tab === k ? "on" : ""}" aria-pressed="${state.tab === k}">${l}<span>${counts(k).toLocaleString()}</span></button>`).join("")}</div>
+      ${groups.length ? groups.map(g => `<div class="day">${fmtDay(g.d)}</div>${g.items.map(e => eventRow(e, B)).join("")}`).join("") : `<div class="empty">nothing matches these filters.</div>`}
+      ${evs.length > state.shown ? `<p class="more"><button class="btn" data-more>show more · ${(evs.length - state.shown).toLocaleString()} left</button></p>` : ""}
+    </section>
+
+    <section>
+      <h2>Buildings (${DB.buildings.length})</h2>
+      <div class="bld">${m.neighborhoods.map(n => `<section><h3>${n}</h3>${DB.buildings.filter(b => b.nb === n).map(b => `<a href="#/b/${b.slug}"><span>${esc(b.name)}</span><span class="lead"></span><span>${b.units_now ? `${b.units_now} from ${fmt(b.min_price)}` : "none listed"}</span></a>`).join("")}</section>`).join("")}</div>
+    </section>`;
+
+    app.querySelectorAll("[data-seg] button").forEach(btn => btn.onclick = () => { const k = btn.closest("[data-seg]").dataset.seg; state[k] = btn.dataset.v; home(); });
+    app.querySelectorAll("select[data-f]").forEach(s => s.onchange = () => {
+      if (s.dataset.f === "area") { location.hash = s.value === "core" ? "#/" : "#/a/" + encodeURIComponent(s.value); return; }
+      state[s.dataset.f] = s.value; state.shown = 40; home();
+    });
+    app.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { state.tab = b.dataset.tab; state.shown = 40; home(); });
+    const more = $("[data-more]", app); if (more) more.onclick = () => { state.shown += 60; home(); };
+  }
+
+  /* ---------- building ---------- */
+  function building(slug) {
+    const b = bslug()[slug]; if (!b) return notFound();
+    const units = b.units.map(k => [k, DB.units[k]]).filter(x => x[1].active && (state.bsize === "all" || sizeKey(x[1].beds) === state.bsize));
+    units.sort((a, c) => state.bsort === "price" ? a[1].now - c[1].now : state.bsort === "drop" ? (a[1].now - a[1].orig) - (c[1].now - c[1].orig) : (c[1].last > a[1].last ? 1 : -1));
+    const rented = b.rented.map(k => [k, DB.units[k]]);
+    const plural = s => s === "0" ? "studios" : s + "-beds";
+    const cmp = ["0", "1", "2"].map(s => { const a = b.med[s], p = b.med_prev[s]; if (a == null || p == null) return null; return `<li><span class="k">${plural(s)}</span><span class="lead"></span><span class="v">${fmt(p)} → <b>${fmt(a)}</b> ${delta(a - p)}</span></li>`; }).filter(Boolean);
+    const nbc = ["0", "1", "2"].map(s => { const a = b.med[s], n = b.nb_med[s]; if (a == null || n == null || (b.sizes[s] || 0) < 1) return null; return `<li><span class="k">${plural(s)}</span><span class="lead"></span><span class="v"><b>${fmt(a)}</b> here · ${fmt(n)} in ${esc(b.nb)} · ${delta(a - n)}</span></li>`; }).filter(Boolean);
+    app.innerHTML = `<a class="crumb" href="#/">← index</a>
+    <div class="two"><div>
+      <div class="label">Building / ${esc(b.nb || "")}</div><h1>${esc(b.name)}</h1>
+      <p class="muted">${esc(b.address)}<br>tracked weekly since ${fmtDateY(b.first_seen)}</p>
+      <p><a class="btn" href="${esc(b.url)}" target="_blank" rel="noopener">listing on zillow ↗</a></p>
+    </div><div id="map" class="map"></div></div>
+    <section><h2>Last 30 days</h2><div class="stats">${stat(b.units_now, "listed now")}${stat(b.stats30.cut, "price cuts", "down")}${stat(b.stats30.increase, "price increases")}${stat(b.stats30.rented, "rented")}</div></section>
+    ${cmp.length ? `<section><h2>Median vs. a week ago</h2><ul class="ledger">${cmp.join("")}</ul></section>` : ""}
+    <section><h2>Apartments</h2>
+      <div class="row between" style="margin-bottom:14px">${seg("bsize", [["all", `all ${b.units_now}`], ...SIZES.slice(1).filter(s => b.sizes[s[0]]).map(s => [s[0], `${s[1]} ${b.sizes[s[0]]}`])], state.bsize)}
+      <select data-f="bsort" aria-label="Sort apartments"><option value="price" ${state.bsort === "price" ? "selected" : ""}>lowest price</option><option value="drop" ${state.bsort === "drop" ? "selected" : ""}>biggest drop</option><option value="recent" ${state.bsort === "recent" ? "selected" : ""}>recently changed</option></select></div>
+      ${units.length ? `<div class="scroll"><table><thead><tr><th>Unit</th><th>Size</th><th class="opt">History</th><th class="r">Asking</th><th class="r">Vs. original</th><th class="r opt">Lowest</th></tr></thead><tbody>
+      ${units.map(([k, u]) => { const d = u.now - u.orig; return `<tr class="link" data-href="${unitHref(k)}"><td><b>${u.n ? "#" + esc(u.n) : "—"}</b></td><td class="wrap">${[sizeName(u.beds), u.sqft ? u.sqft.toLocaleString() + " sq ft" : null].filter(Boolean).join(" · ")}${u.offers && u.offers.length ? ` <span class="tag muted" title="${esc(u.offers[0])}">${esc(shortOffer(u.offers[0]))}</span>` : ""}</td><td class="opt">${spark(u.h)}</td><td class="r"><b>${fmt(u.now)}</b></td><td class="r">${u.h.length < 2 ? `<span class="faint">new</span>` : delta(d)}</td><td class="r opt">${fmt(u.low)}</td></tr>`; }).join("")}</tbody></table></div>` : `<div class="empty">no apartments listed right now.</div>`}
+    </section>
+    ${nbc.length ? `<section><h2>Compared with ${esc(b.nb)}</h2><ul class="ledger">${nbc.join("")}</ul></section>` : ""}
+    ${rented.length ? `<section><h2>Recently rented (${rented.length})</h2><ul class="ledger">${rented.map(([k, u]) => `<li><a href="${unitHref(k)}"><b>${u.n ? "#" + esc(u.n) : "unit"}</b> <span class="meta">${sizeName(u.beds)}</span></a><span class="lead"></span><span class="v">${fmt(u.h[u.h.length - 1][1])} <span class="faint">· last seen ${fmtDate(u.last)}</span></span></li>`).join("")}</ul></section>` : ""}`;
+    app.querySelectorAll("[data-seg] button").forEach(btn => btn.onclick = () => { state.bsize = btn.dataset.v; building(slug); });
+    $("select[data-f=bsort]", app).onchange = e => { state.bsort = e.target.value; building(slug); };
+    app.querySelectorAll("tr.link").forEach(tr => tr.onclick = () => location.hash = tr.dataset.href);
+    drawMap(b);
+  }
+  function drawMap(b) {
+    if (!window.L || b.lat == null) { const m = $("#map"); if (m) m.remove(); return; }
+    const map = L.map("map", { scrollWheelZoom: false, attributionControl: true }).setView([b.lat, b.lng], 15);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap contributors", maxZoom: 19 }).addTo(map);
+    // This building is a solid black dot; the others are hollow rings.
+    DB.buildings.filter(o => o.lat != null && o.units_now && o.id !== b.id).forEach(o => L.circleMarker([o.lat, o.lng], { radius: 4, color: "#000", weight: 1.5, fillColor: "#fff", fillOpacity: 1 }).addTo(map).bindTooltip(o.name).on("click", () => { location.hash = "#/b/" + o.slug; }));
+    L.circleMarker([b.lat, b.lng], { radius: 8, color: "#fff", weight: 2, fillColor: "#000", fillOpacity: 1 }).addTo(map).bindTooltip(b.name);
+  }
+
+  /* ---------- unit ---------- */
+  function unit(key) {
+    const u = DB.units[key]; if (!u) return notFound();
+    const b = bmap()[u.b], now = u.h[u.h.length - 1][1], d = now - u.orig;
+    const last = u.h.length > 1 ? u.h[u.h.length - 1] : null, prevP = last ? [...u.h].reverse().find(p => p[1] !== last[1]) : null;
+    app.innerHTML = `<a class="crumb" href="#/b/${b ? b.slug : ""}">← ${esc(b ? b.name : "building")}</a>
+    <div class="label">Apartment / ${esc(b ? b.nb : "")}</div><h1>${esc(b ? b.name : "")}${u.n ? ` <span class="un">#${esc(u.n)}</span>` : ""}</h1>
+    <p class="muted">${[sizeName(u.beds), u.baths ? u.baths + " bath" : null, u.sqft ? u.sqft.toLocaleString() + " sq ft" : null].filter(Boolean).join(" · ")} · tracked weekly since ${fmtDateY(u.first)}${u.active ? "" : ` <span class="flag">no longer listed · last seen ${fmtDate(u.last)}</span>`}</p>
+    <section><h2>Price</h2><div class="stats">
+      ${stat(fmt(now), u.active ? "asking now" : "last asking")}
+      ${stat(fmt(u.orig), `original · first tracked ${fmtDate(u.first)}`)}
+      ${stat(u.h.length > 1 ? delta(d) : `<span class="faint">—</span>`, "change")}
+      ${stat(fmt(u.low), "lowest seen")}
+      ${stat(fmt(u.high), "highest seen")}
+    </div>
+    <p class="note">${prevP ? `Last change ${fmtDate(last[0])}: ${fmt(prevP[1])} → ${fmt(last[1])}.${now === u.low && d < 0 ? ` <span class="flag">lowest yet</span>` : ""}` : "No price changes observed yet."}${u.avail ? ` Available from ${fmtDateY(u.avail)}${u.base ? `; base rent ${fmt(u.base)} before required fees` : ""}.` : ""}</p>
+    ${u.offers && u.offers.length ? `<p class="note"><span class="tag wrap">${esc(u.offers.join(" · "))}</span></p>` : ""}
+    </section>
+    <section><h2>History</h2>${lineChart(u.h, { ref: u.orig, label: "asking rent" })}
+    <p class="note"><a class="btn" href="${esc(u.url || (b && b.url) || "#")}" target="_blank" rel="noopener">listing on zillow ↗</a></p></section>`;
+  }
+  const notFound = () => { app.innerHTML = `<p class="empty">not found. <a class="btn" href="#/">back to index</a></p>`; };
+
+  function route() {
+    const h = location.hash.replace(/^#\/?/, "");
+    window.scrollTo(0, 0);
+    if (h.startsWith("b/")) return building(decodeURIComponent(h.slice(2)));
+    if (h.startsWith("u/")) return unit(decodeURIComponent(h.slice(2)));
+    state.area = h.startsWith("a/") ? decodeURIComponent(h.slice(2)) : "core";
+    home();
+  }
+  fetch("data/db.json", { cache: "no-cache" }).then(r => r.json()).then(db => { DB = db; window.addEventListener("hashchange", route); route(); })
+    .catch(e => { app.innerHTML = `<p class="empty">could not load data (${esc(e.message)}).</p>`; });
+})();

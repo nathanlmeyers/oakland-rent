@@ -1,0 +1,168 @@
+/* oakland/rent: a monospace ledger. Black on white; red means a price went down. */
+:root{
+  color-scheme:light;
+  --bg:#fff;--ink:#000;--mid:#555;--faint:#767676;--hair:#dedede;--wash:#f4f4f4;--red:#d8000c;
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --max:1040px;
+}
+*{box-sizing:border-box}
+html{font:13px/1.6 var(--mono);font-variant-ligatures:none;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{margin:0}
+a{color:inherit;text-decoration:none}
+a:hover{text-decoration:underline;text-underline-offset:3px}
+b{font-weight:700}
+::selection{background:var(--ink);color:var(--bg)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+/* ---------- frame ---------- */
+.top{border-bottom:1px solid var(--ink)}
+.top>div{max-width:var(--max);margin:0 auto;padding:22px 24px 14px;display:flex;align-items:baseline;justify-content:space-between;gap:16px}
+.brand{font-weight:700;font-size:14px;letter-spacing:.01em}
+.brand:hover{text-decoration:none}
+.brand i{display:inline-block;width:.58em;height:1.05em;margin-left:3px;background:var(--ink);vertical-align:-2px;animation:blink 1s steps(1) 4}
+@keyframes blink{50%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.brand i{animation:none}}
+.top nav{font-size:12px;color:var(--mid)}
+main{max-width:var(--max);margin:0 auto;padding:0 24px 72px}
+.foot{max-width:var(--max);margin:0 auto;padding:16px 24px 48px;border-top:1px solid var(--hair);color:var(--faint);font-size:11px}
+.foot a{text-decoration:underline;text-underline-offset:3px}
+
+/* ---------- type ---------- */
+.muted{color:var(--mid)}.faint{color:var(--faint)}.center{text-align:center}.small{font-size:12px}
+.label{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mid)}
+.status{margin:0;padding:14px 0 0;font-size:11px;color:var(--faint)}
+h1{font-size:28px;font-weight:500;letter-spacing:-.03em;line-height:1.15;margin:6px 0 8px}
+h2{display:flex;align-items:center;gap:12px;margin:0 0 14px;font-size:11px;font-weight:500;letter-spacing:.1em;text-transform:uppercase}
+h2::before{content:"";width:16px;border-top:1px solid var(--ink)}
+h2::after{content:"";flex:1;border-top:1px solid var(--ink)}
+h3{margin:0 0 6px;font-size:11px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--mid)}
+section{margin-top:48px}
+.note{margin:12px 0 0;font-size:12px;color:var(--mid)}
+.empty{padding:28px 0;color:var(--faint)}
+
+/* ---------- deltas: red is reserved for decreases ---------- */
+.d{white-space:nowrap}
+.d.down{color:var(--red)}
+.d.flat{color:var(--faint)}
+
+/* ---------- controls ---------- */
+.row{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
+.row.between{justify-content:space-between}
+.seg,.tabs{display:inline-flex;flex-wrap:wrap;gap:4px 10px}
+.seg button,.tabs button{font:inherit;border:0;background:none;padding:2px 0;cursor:pointer;color:var(--mid);white-space:nowrap}
+.seg button::before,.tabs button::before{content:"["}
+.seg button::after,.tabs button::after{content:"]"}
+.seg button::before,.seg button::after,.tabs button::before,.tabs button::after{visibility:hidden}
+.seg button.on,.tabs button.on{color:var(--ink);font-weight:700}
+.seg button.on::before,.seg button.on::after,.tabs button.on::before,.tabs button.on::after{visibility:visible;font-weight:400}
+.seg button:hover,.tabs button:hover{color:var(--ink)}
+.tabs button span{font-weight:400;color:var(--faint);margin-left:6px}
+select{font:inherit;letter-spacing:inherit;text-transform:inherit;color:var(--ink);cursor:pointer;border:0;border-bottom:1px solid var(--ink);border-radius:0;padding:2px 18px 2px 0;
+  appearance:none;-webkit-appearance:none;
+  background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0h8L4 5z'/%3E%3C/svg%3E") no-repeat right 2px center}
+.filters{display:flex;gap:10px 28px;flex-wrap:wrap;margin:0 0 14px}
+.filters label{display:flex;flex-direction:column;gap:2px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mid)}
+.filters select{font-size:13px;letter-spacing:0;text-transform:none}
+.btn{font:inherit;border:0;background:none;padding:1px 0;cursor:pointer;color:var(--ink)}
+.btn::before{content:"[ "}.btn::after{content:" ]"}
+.btn:hover{background:var(--ink);color:var(--bg);text-decoration:none}
+.tag{white-space:nowrap}.tag::before{content:"["}.tag::after{content:"]"}
+.tag.wrap{white-space:normal}
+.low{margin-left:8px;font-size:10px;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
+.flag{display:inline-block;margin-left:6px;padding:0 5px;background:var(--ink);color:var(--bg);font-size:10px;line-height:1.6;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;vertical-align:1px}
+
+/* ---------- hero + chart ---------- */
+.hero{margin-top:34px}
+.hero-row{display:flex;align-items:baseline;gap:8px 22px;flex-wrap:wrap;margin:10px 0 22px}
+.hero-num{font-size:72px;font-weight:500;letter-spacing:-.06em;line-height:.95}
+.hero-delta{font-size:15px}
+.hero-delta .muted{font-size:12px;margin-left:8px}
+.chart{position:relative;margin-top:10px}
+.chart svg{width:100%;height:auto;display:block;overflow:visible}
+.chart .axis text{fill:var(--faint);font:11px var(--mono)}
+.chart .axis line{stroke:var(--ink);stroke-opacity:.28;stroke-dasharray:1 5}
+.chart .ln{stroke:var(--ink);stroke-width:1.5;stroke-linecap:round}
+.chart .pt{fill:var(--ink)}
+.chart .ln.down{stroke:var(--red)}.chart .pt.down{fill:var(--red)}
+.chart .ref{stroke:var(--faint);stroke-dasharray:4 4}
+.chart .xh{stroke:var(--ink)}
+.chart .tip{position:absolute;display:none;pointer-events:none;white-space:nowrap;transform:translate(-50%,-135%);background:var(--ink);color:var(--bg);font-size:11px;padding:4px 8px}
+
+/* ---------- number strips ---------- */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.stat{padding:2px 16px 2px 18px;border-left:1px solid var(--hair)}
+.stat:first-child{padding-left:0;border-left:0}
+.stat .n{font-size:32px;font-weight:500;letter-spacing:-.04em;line-height:1.15}
+.stat .l{font-size:11px;color:var(--mid)}
+.stat.down .n{color:var(--red)}
+
+/* ---------- ledgers and tables ---------- */
+.ledger{margin:0;padding:0;list-style:none}
+.ledger li{display:flex;align-items:baseline;gap:10px;padding:6px 0}
+.ledger .k{flex:0 0 132px;color:var(--mid)}
+.ledger .lead,.bld .lead{flex:1;min-width:20px;border-bottom:1px dotted var(--faint);transform:translateY(-4px)}
+.ledger .v{white-space:nowrap}
+.meta{color:var(--faint)}
+.un{font-weight:400;color:var(--mid)}
+.spark{letter-spacing:1px;line-height:1;white-space:nowrap}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:11px;font-weight:400;letter-spacing:.1em;text-transform:uppercase;color:var(--mid);padding:0 14px 6px 0;border-bottom:1px solid var(--ink);white-space:nowrap}
+td{padding:8px 14px 8px 0;border-bottom:1px solid var(--hair);vertical-align:baseline;white-space:nowrap}
+td.r,th.r{text-align:right}
+td:last-child,th:last-child{padding-right:0}
+td.wrap{white-space:normal}
+td a{text-decoration:underline;text-decoration-color:var(--hair);text-underline-offset:3px}
+td a:hover{text-decoration-color:currentColor}
+tr.link{cursor:pointer}tr.link:hover{background:var(--wash)}
+
+/* ---------- price-change feed ---------- */
+.day{margin:22px 0 2px;padding-bottom:5px;border-bottom:1px solid var(--ink);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mid)}
+.ev{display:grid;grid-template-columns:98px minmax(0,1fr) auto;gap:14px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--hair)}
+.ev:hover{background:var(--wash);text-decoration:none}
+.ev .chg{white-space:nowrap}
+.ev.cut .chg{color:var(--red)}
+.ev.rented,.ev.rented .un{color:var(--faint)}
+.ev .price{text-align:right;white-space:nowrap}
+.ev .price s{color:var(--faint)}
+.more{margin:18px 0 0}
+
+/* ---------- buildings directory ---------- */
+.bld{columns:2;column-gap:56px}
+.bld section{margin:0 0 22px;break-inside:avoid}
+.bld a{display:flex;align-items:baseline;gap:8px;padding:2px 0}
+.bld a>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bld a>span:last-child{flex:none;color:var(--faint);font-size:12px;white-space:nowrap}
+.bld a:hover{text-decoration:none;background:var(--wash)}
+
+/* ---------- building / unit pages ---------- */
+.crumb{display:inline-block;margin:22px 0 18px;font-size:12px;color:var(--mid)}
+.two{display:grid;grid-template-columns:1.3fr 1fr;gap:36px;align-items:start}
+.map{height:230px;border:1px solid var(--ink);background:var(--wash)}
+.map .leaflet-tile-pane{filter:grayscale(1) contrast(1.08)}
+.leaflet-container{font:11px var(--mono)}
+.leaflet-container a{color:var(--ink)}
+.leaflet-attribution-flag{display:none!important}
+.leaflet-tooltip{border:0;border-radius:0;box-shadow:none;background:var(--ink);color:var(--bg);padding:2px 6px}
+.leaflet-tooltip::before{display:none}
+.leaflet-bar,.leaflet-bar a{border-radius:0!important;box-shadow:none}
+.leaflet-bar{border:1px solid var(--ink)!important}
+
+@media(max-width:720px){
+  main{padding:0 16px 56px}.top>div{padding:18px 16px 12px}.foot{padding:16px 16px 40px}
+  .hero-num{font-size:52px}
+  .two{grid-template-columns:1fr;gap:20px}
+  .bld{columns:1}
+  .opt{display:none}
+  .ev{grid-template-columns:84px minmax(0,1fr);gap:2px 10px}
+  .ev .price{grid-column:2;text-align:left}
+  .ledger .k{flex:0 0 auto}
+  .ledger .v{white-space:normal;text-align:right}
+  .ledger.hl li{flex-wrap:wrap;gap:0 10px}
+  .ledger.hl .k,.ledger.hl .v{flex-basis:100%;text-align:left}
+  .ledger.hl .lead{display:none}
+  th,td{padding-right:10px}
+  td .tag{display:none}
+  .stats{grid-template-columns:repeat(2,1fr);gap:14px 0}
+  .stat:nth-child(odd){padding-left:0;border-left:0}
+}

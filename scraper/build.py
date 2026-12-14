@@ -1,0 +1,155 @@
+"""Turn all snapshots into site/data/db.json for the static dashboard."""
+from __future__ import annotations
+
+import json
+import logging
+import statistics
+from collections import Counter, defaultdict
+from datetime import date, timedelta
+
+from . import BUILDINGS_FILE, SITE_DATA, SNAPSHOT_DIR
+from .events import diff_events, load_snapshots
+from .geo import CORE_NEIGHBORHOODS, NEIGHBORHOOD_ORDER
+
+log = logging.getLogger("build")
+SIZES = ["all", "0", "1", "2", "3"]  # 3 = 3+ beds
+
+
+def size_of(beds) -> str:
+    if beds is None:
+        return "all"
+    return "3" if beds >= 3 else str(int(beds))
+
+
+def median(vals: list[int]) -> int | None:
+    return int(round(statistics.median(vals))) if vals else None
+
+
+def medians_by_size(rows) -> dict[str, int | None]:
+    by: dict[str, list[int]] = defaultdict(list)
+    for r in rows:
+        by["all"].append(r["price"])
+        if r.get("beds") is not None:
+            by[size_of(r["beds"])].append(r["price"])
+    return {s: median(by.get(s, [])) for s in SIZES}
+
+
+def build() -> dict:
+    snapshots = load_snapshots(SNAPSHOT_DIR)
+    if not snapshots:
+        raise SystemExit("no snapshots to build from")
+    registry = {b["id"]: b for b in json.loads(BUILDINGS_FILE.read_text())}
+    dates = [d for d, _ in snapshots]
+    last_date, last_rows = snapshots[-1]
+    cutoff30 = (date.fromisoformat(last_date) - timedelta(days=30)).isoformat()
+    week_ago = (date.fromisoformat(last_date) - timedelta(days=7)).isoformat()
+    prev_week_rows = next((rows for d, rows in reversed(snapshots) if d <= week_ago), None)
+
+    # --- unit histories ---
+    units: dict[str, dict] = {}
+    for d, rows in snapshots:
+        for k, r in rows.items():
+            u = units.get(k)
+            if u is None:
+                u = units[k] = {"b": r["building_id"], "n": r.get("unit_number"), "beds": r.get("beds"),
+                                "baths": r.get("baths"), "sqft": r.get("sqft"), "h": [], "first": d, "url": r.get("url")}
+            u["h"].append([d, r["price"]])
+            u["last"] = d
+            u["beds"], u["baths"], u["sqft"] = r.get("beds", u["beds"]), r.get("baths", u["baths"]), r.get("sqft", u["sqft"])
+            u["offers"] = r.get("special_offers") or []
+            u["avail"] = r.get("available_from")
+            u["base"] = r.get("base_rent")
+    for k, u in units.items():
+        prices = [p for _, p in u["h"]]
+        u["orig"], u["low"], u["high"] = prices[0], min(prices), max(prices)
+        u["active"] = k in last_rows
+        u["now"] = last_rows[k]["price"] if u["active"] else None
+
+    # --- events (enriched) ---
+    events = diff_events(snapshots)
+    for e in events:
+        u = units[e["unit_key"]]
+        b = registry.get(e["building_id"], {})
+        e.update(building=b.get("name"), slug=b.get("slug"), nb=b.get("neighborhood"), n=u["n"],
+                 beds=u["beds"], sqft=u["sqft"], delta=(e["price"] - e["from"]) if "from" in e else 0)
+    kind_rank = {"cut": 0, "increase": 1, "new": 2, "relisted": 3, "rented": 4}
+    events.sort(key=lambda e: (e["date"], -kind_rank[e["kind"]], abs(e.get("delta", 0)), e["unit_key"]), reverse=True)
+
+    # --- series ---
+    # Headline series: core neighborhoods only, so the trend is not shifted by areas added later.
+    series = {d: medians_by_size([r for r in rows.values() if r.get("neighborhood") in CORE_NEIGHBORHOODS])
+              for d, rows in snapshots}
+    series_nb: dict[str, dict[str, dict]] = {}
+    for d, rows in snapshots:
+        by_nb: dict[str, list] = defaultdict(list)
+        for r in rows.values():
+            by_nb[r.get("neighborhood") or "Other"].append(r)
+        for nb, rs in by_nb.items():
+            series_nb.setdefault(nb, {})[d] = medians_by_size(rs)
+    counts_series = {d: len(rows) for d, rows in snapshots}
+
+    # --- 30-day stats & highlights ---
+    recent = [e for e in events if e["date"] > cutoff30 and not e.get("baseline")]
+    stats30 = Counter(e["kind"] for e in recent)
+    last_events = [e for e in events if e["date"] == last_date]
+    cuts = [e for e in last_events if e["kind"] == "cut"]
+    news = [e for e in last_events if e["kind"] == "new" and not e.get("baseline")]
+    highlights = {
+        "biggest_cut": min(cuts, key=lambda e: e["delta"], default=None),
+        "new_low": min((e for e in cuts if e.get("lowest_yet")), key=lambda e: e["price"], default=None),
+        "cheapest_new": min(news, key=lambda e: e["price"], default=None),
+    }
+
+    # --- neighborhood medians now ---
+    nb_rows: dict[str, list] = defaultdict(list)
+    for r in last_rows.values():
+        nb_rows[r.get("neighborhood") or "Other"].append(r)
+    nb_now = {nb: medians_by_size(rs) for nb, rs in nb_rows.items()}
+    nb_now_counts = {nb: len(rs) for nb, rs in nb_rows.items()}
+
+    # --- buildings ---
+    buildings = []
+    by_building_now: dict[str, list] = defaultdict(list)
+    for r in last_rows.values():
+        by_building_now[r["building_id"]].append(r)
+    by_building_prev: dict[str, list] = defaultdict(list)
+    for r in (prev_week_rows or {}).values():
+        by_building_prev[r["building_id"]].append(r)
+    for bid, b in registry.items():
+        now_rows = by_building_now.get(bid, [])
+        b_units = sorted((k for k, u in units.items() if u["b"] == bid), key=lambda k: (units[k]["now"] is None, units[k]["now"] or 0))
+        b_events = [e for e in recent if e["building_id"] == bid]
+        rented = sorted((units[k] for k in b_units if not units[k]["active"]), key=lambda u: u["last"], reverse=True)
+        med_now = medians_by_size(now_rows)
+        med_prev = medians_by_size(by_building_prev.get(bid, [])) if prev_week_rows is not None else {s: None for s in SIZES}
+        nb_med = nb_now.get(b.get("neighborhood"), {})
+        buildings.append({
+            "id": bid, "slug": b["slug"], "name": b["name"], "address": b["address"], "lat": b["lat"], "lng": b["lng"],
+            "nb": b.get("neighborhood"), "url": b["url"], "first_seen": b.get("first_seen"), "single": b.get("single", False),
+            "units_now": len(now_rows), "min_price": min((r["price"] for r in now_rows), default=None),
+            "stats30": {k: sum(1 for e in b_events if e["kind"] == k) for k in ("cut", "increase", "rented", "new")},
+            "med": med_now, "med_prev": med_prev, "nb_med": nb_med,
+            "units": b_units, "rented": [k for k in b_units if not units[k]["active"]][:10],
+            "sizes": Counter(size_of(r.get("beds")) for r in now_rows),
+        })
+        _ = rented
+    buildings.sort(key=lambda b: (NEIGHBORHOOD_ORDER.index(b["nb"]) if b["nb"] in NEIGHBORHOOD_ORDER else 99, b["name"]))
+
+    db = {
+        "meta": {"area": "Downtown Oakland", "first": dates[0], "last": last_date, "dates": dates,
+                 "units_now": len(last_rows), "buildings_now": len(by_building_now), "cadence": "weekly",
+                 "neighborhoods": [n for n in NEIGHBORHOOD_ORDER if n in nb_now]},
+        "series": series, "series_nb": series_nb, "counts": counts_series,
+        "stats30": {k: stats30.get(k, 0) for k in ("cut", "increase", "rented", "new", "relisted")},
+        "highlights": highlights, "nb_now": nb_now, "nb_counts": nb_now_counts,
+        "events": events, "buildings": buildings, "units": units,
+    }
+    SITE_DATA.parent.mkdir(parents=True, exist_ok=True)
+    SITE_DATA.write_text(json.dumps(db, separators=(",", ":"), ensure_ascii=False))
+    log.info("wrote %s (%.1f KB): %d units, %d buildings, %d events", SITE_DATA, SITE_DATA.stat().st_size / 1024, len(units), len(buildings), len(events))
+    return db
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
+    build()
