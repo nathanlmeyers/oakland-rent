@@ -7,7 +7,7 @@ import statistics
 from collections import Counter, defaultdict
 from datetime import date, timedelta
 
-from . import BUILDINGS_FILE, SITE_DATA, SNAPSHOT_DIR
+from . import ARCHIVE_DIR, BUILDINGS_FILE, SITE_DATA, SNAPSHOT_DIR
 from .events import diff_events, load_snapshots
 from .geo import CORE_NEIGHBORHOODS, NEIGHBORHOOD_ORDER, NEIGHBORHOODS
 
@@ -34,11 +34,44 @@ def medians_by_size(rows) -> dict[str, int | None]:
     return {s: median(by.get(s, [])) for s in SIZES}
 
 
+def load_archive(archive_dir) -> list[dict]:
+    """Archived price points (lowest asking rent per building and size), oldest first."""
+    if not archive_dir.exists():
+        return []
+    return sorted((json.loads(f.read_text()) for f in archive_dir.glob("*.json")), key=lambda a: a["date"])
+
+
+def floors(snapshots, archive) -> dict[str, list]:
+    """Per building: [date, {size: lowest asking rent}, source] for every date we have, oldest first.
+
+    Snapshot rows have source "". Archived rows carry their source name; a Zillow search card's
+    "from" price equals the lowest unit price on the building page, so the two are comparable.
+    """
+    out: dict[str, list] = defaultdict(list)
+    for d, rows in snapshots:
+        mins: dict[str, dict[str, int]] = defaultdict(dict)
+        for r in rows.values():
+            if r.get("beds") is None:
+                continue
+            k, m = size_of(r["beds"]), mins[r["building_id"]]
+            m[k] = min(m.get(k, r["price"]), r["price"])
+        for bid, m in mins.items():
+            out[bid].append([d, m, ""])
+    for a in archive:
+        for b in a["buildings"]:
+            out[b["id"]].append([a["date"], b["from"], a["source"]])
+    for rows in out.values():
+        rows.sort(key=lambda r: r[0])
+    return out
+
+
 def build() -> dict:
     snapshots = load_snapshots(SNAPSHOT_DIR)
     if not snapshots:
         raise SystemExit("no snapshots to build from")
     registry = {b["id"]: b for b in json.loads(BUILDINGS_FILE.read_text())}
+    archive = load_archive(ARCHIVE_DIR)
+    floor = floors(snapshots, archive)
     dates = [d for d, _ in snapshots]
     last_date, last_rows = snapshots[-1]
     cutoff30 = (date.fromisoformat(last_date) - timedelta(days=30)).isoformat()
@@ -133,6 +166,7 @@ def build() -> dict:
             "med": med_now, "med_prev": med_prev, "nb_med": nb_med,
             # Net like-for-like price change over the last 30 days, among apartments still listed.
             "net30": sum(e["delta"] for e in b_events if e["kind"] in ("cut", "increase") and units[e["unit_key"]]["active"]),
+            "floor": floor.get(bid, []),
             "units": b_units, "rented": [k for k in b_units if not units[k]["active"]][:10],
             "sizes": Counter(size_of(r.get("beds")) for r in now_rows),
         })
@@ -144,6 +178,7 @@ def build() -> dict:
                  "units_now": len(last_rows), "buildings_now": len(by_building_now), "cadence": "weekly",
                  "neighborhoods": [n for n in NEIGHBORHOOD_ORDER if n in nb_now],
                  # Tracked-area boxes for the map: [west, south, east, north].
+                 "archive": [{"date": a["date"], "source": a["source"], "url": a["url"], "buildings": len(a["buildings"])} for a in archive],
                  "areas": [{"name": n, "box": [w, s_, e, n_]} for n, w, s_, e, n_ in NEIGHBORHOODS]},
         "series": series, "series_all": series_all, "series_nb": series_nb, "counts": counts_series,
         "stats30": {k: stats30.get(k, 0) for k in ("cut", "increase", "rented", "new", "relisted")},

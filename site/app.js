@@ -4,7 +4,7 @@
   const $ = (s, el) => (el || document).querySelector(s);
   const app = $("#app");
   let DB = null;
-  const state = { size: "all", range: "all", tab: "all", beds: "any", max: "", nb: "all", area: "core", shown: 40, bsize: "all", bsort: "price" };
+  const state = { size: "all", range: "all", tab: "all", beds: "any", max: "", nb: "all", area: "core", shown: 40, bsize: "all", bsort: "price", open: {} };
 
   const fmt = n => n == null ? "—" : "$" + Math.round(n).toLocaleString();
   const day = d => { const [y, m, dd] = d.split("-").map(Number); return new Date(y, m - 1, dd); };
@@ -153,8 +153,8 @@
       <p class="note">Median asking rent per neighborhood. Change is since each neighborhood's first snapshot. Select a name to chart it above.</p>
     </section>
 
-    <section>
-      <h2>Price changes</h2>
+    <details class="fold" data-fold="changes" ${state.open.changes ? "open" : ""}>
+      <summary><h2>Price changes <span class="n">${DB.events.length.toLocaleString()}</span></h2></summary>
       <div class="filters">
         <label>Beds<select data-f="beds">${[["any", "any size"], ...SIZES.slice(1)].map(([k, l]) => `<option value="${k}" ${state.beds === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
         <label>Max rent<select data-f="max"><option value="">no max</option>${[2000, 2500, 3000, 3500, 4000, 5000, 6000].map(v => `<option value="${v}" ${state.max == v ? "selected" : ""}>${fmt(v)}</option>`).join("")}</select></label>
@@ -163,13 +163,14 @@
       <div class="tabs">${[["all", "all"], ["cut", "cuts"], ["increase", "increases"], ["new", "new listings"], ["rented", "rented"]].map(([k, l]) => `<button data-tab="${k}" class="${state.tab === k ? "on" : ""}" aria-pressed="${state.tab === k}">${l}<span>${counts(k).toLocaleString()}</span></button>`).join("")}</div>
       ${groups.length ? groups.map(g => `<div class="day">${fmtDay(g.d)}</div>${g.items.map(e => eventRow(e, B)).join("")}`).join("") : `<div class="empty">nothing matches these filters.</div>`}
       ${evs.length > state.shown ? `<p class="more"><button class="btn" data-more>show more · ${(evs.length - state.shown).toLocaleString()} left</button></p>` : ""}
-    </section>
+    </details>
 
-    <section>
-      <h2>Buildings (${DB.buildings.length})</h2>
+    <details class="fold" data-fold="buildings" ${state.open.buildings ? "open" : ""}>
+      <summary><h2>Buildings <span class="n">${DB.buildings.length}</span></h2></summary>
       <div class="bld">${m.neighborhoods.map(n => `<section><h3>${n}</h3>${DB.buildings.filter(b => b.nb === n).map(b => `<a href="#/b/${b.slug}"><span>${esc(b.name)}</span><span class="lead"></span><span>${b.units_now ? `${b.units_now} from ${fmt(b.min_price)}` : "none listed"}</span></a>`).join("")}</section>`).join("")}</div>
-    </section>`;
+    </details>`;
 
+    app.querySelectorAll("details[data-fold]").forEach(el => el.addEventListener("toggle", () => { state.open[el.dataset.fold] = el.open; }));
     app.querySelectorAll("[data-seg] button").forEach(btn => btn.onclick = () => { const k = btn.closest("[data-seg]").dataset.seg; state[k] = btn.dataset.v; home(); });
     app.querySelectorAll("select[data-f]").forEach(s => s.onchange = () => {
       if (s.dataset.f === "area") { location.hash = s.value === "core" ? "#/" : "#/a/" + encodeURIComponent(s.value); return; }
@@ -187,6 +188,12 @@
     const rented = b.rented.map(k => [k, DB.units[k]]);
     const plural = s => s === "0" ? "studios" : s + "-beds";
     const cmp = ["0", "1", "2"].map(s => { const a = b.med[s], p = b.med_prev[s]; if (a == null || p == null) return null; return `<li><span class="k">${plural(s)}</span><span class="lead"></span><span class="v">${fmt(p)} → <b>${fmt(a)}</b> ${delta(a - p)}</span></li>`; }).filter(Boolean);
+    const arch = Object.fromEntries((DB.meta.archive || []).map(a => [a.date, a]));
+    const fSizes = SIZES.slice(1).filter(([k]) => (b.floor || []).some(f => f[1][k] != null));
+    const floorRows = (b.floor || []).map((f, i) => `<tr><td>${fmtDateY(f[0])}</td>${fSizes.map(([k]) => {
+      const v = f[1][k], prev = b.floor.slice(0, i).reverse().map(g => g[1][k]).find(x => x != null);
+      return `<td class="r">${v == null ? `<span class="faint">—</span>` : `<span class="${prev != null && v < prev ? "d down" : ""}">${fmt(v)}</span>`}</td>`;
+    }).join("")}<td class="muted">${f[2] === "wayback" && arch[f[0]] ? `<a href="${esc(arch[f[0]].url)}" target="_blank" rel="noopener">wayback machine ↗</a>` : "weekly snapshot"}</td></tr>`);
     const nbc = ["0", "1", "2"].map(s => { const a = b.med[s], n = b.nb_med[s]; if (a == null || n == null || (b.sizes[s] || 0) < 1) return null; return `<li><span class="k">${plural(s)}</span><span class="lead"></span><span class="v"><b>${fmt(a)}</b> here · ${fmt(n)} in ${esc(b.nb)} · ${delta(a - n)}</span></li>`; }).filter(Boolean);
     app.innerHTML = `<a class="crumb" href="#/">← index</a>
     <div class="two"><div>
@@ -202,6 +209,8 @@
       ${units.length ? `<div class="scroll"><table><thead><tr><th>Unit</th><th>Size</th><th class="opt">History</th><th class="r">Asking</th><th class="r">Vs. original</th><th class="r opt">Lowest</th></tr></thead><tbody>
       ${units.map(([k, u]) => { const d = u.now - u.orig; return `<tr class="link" data-href="${unitHref(k)}"><td><b>${u.n ? "#" + esc(u.n) : "—"}</b></td><td class="wrap">${[sizeName(u.beds), u.sqft ? u.sqft.toLocaleString() + " sq ft" : null].filter(Boolean).join(" · ")}${u.offers && u.offers.length ? ` <span class="tag muted" title="${esc(u.offers[0])}">${esc(shortOffer(u.offers[0]))}</span>` : ""}</td><td class="opt">${spark(u.h)}</td><td class="r"><b>${fmt(u.now)}</b></td><td class="r">${u.h.length < 2 ? `<span class="faint">new</span>` : delta(d)}</td><td class="r opt">${fmt(u.low)}</td></tr>`; }).join("")}</tbody></table></div>` : `<div class="empty">no apartments listed right now.</div>`}
     </section>
+    ${floorRows.length > 1 ? `<section><h2>Lowest asking by size</h2><div class="scroll"><table><thead><tr><th>Date</th>${fSizes.map(([, l]) => `<th class="r">${l}</th>`).join("")}<th>Source</th></tr></thead><tbody>${floorRows.join("")}</tbody></table></div>
+      <p class="note">The cheapest apartment of each size listed on that date; red where it is lower than the date before.${b.floor.some(f => f[2] === "wayback") ? " Rows marked wayback machine come from an Internet Archive copy of a Zillow search page, not from our own snapshot." : ""}</p></section>` : ""}
     ${nbc.length ? `<section><h2>Compared with ${esc(b.nb)}</h2><ul class="ledger">${nbc.join("")}</ul></section>` : ""}
     ${rented.length ? `<section><h2>Recently rented (${rented.length})</h2><ul class="ledger">${rented.map(([k, u]) => `<li><a href="${unitHref(k)}"><b>${u.n ? "#" + esc(u.n) : "unit"}</b> <span class="meta">${sizeName(u.beds)}</span></a><span class="lead"></span><span class="v">${fmt(u.h[u.h.length - 1][1])} <span class="faint">· last seen ${fmtDate(u.last)}</span></span></li>`).join("")}</ul></section>` : ""}`;
     app.querySelectorAll("[data-seg] button").forEach(btn => btn.onclick = () => { state.bsize = btn.dataset.v; building(slug); });

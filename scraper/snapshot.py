@@ -5,18 +5,21 @@ import json
 import logging
 import re
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from datetime import date
 
 from . import BUILDINGS_FILE, SNAPSHOT_DIR
-from .firecrawl import fetch_html
+from .firecrawl import FirecrawlError, fetch_html
 from .geo import SEARCH_BBOXES, assign_neighborhood
 from .zillow import Building, Card, Unit, parse_building, parse_search, search_url
 
 log = logging.getLogger("snapshot")
 MAX_PAGES = 12
 WORKERS = 2  # Firecrawl free-tier concurrency
+RETRY_PASSES = 2  # extra passes over building pages that could not be fetched
+RETRY_WAIT_S = 90  # pause before each extra pass, to let a rate limit clear
 
 
 def slugify(name: str) -> str:
@@ -54,6 +57,37 @@ def discover(use_cache: bool) -> list[Card]:
     return list(cards.values())
 
 
+def fetch_buildings(cards: list[Card], fetch, passes: int = RETRY_PASSES, wait_s: int = RETRY_WAIT_S,
+                    sleep=time.sleep) -> tuple[dict[str, Building], list[Card]]:
+    """Fetch every building page, going back over the ones that could not be fetched.
+
+    `fetch(card)` returns a Building, None when the page could not be fetched (worth retrying), or
+    False when it was fetched but is unusable (not retried). Returns ({detail_url: Building}, [cards
+    still unfetched]).
+    """
+    got: dict[str, Building] = {}
+    todo = list(cards)
+    for attempt in range(passes + 1):
+        if not todo:
+            break
+        if attempt:
+            log.info("pass %d: retrying %d building pages after %ds", attempt + 1, len(todo), wait_s)
+            sleep(wait_s)
+        with ThreadPoolExecutor(WORKERS if attempt == 0 else 1) as pool:
+            results = list(pool.map(fetch, todo))
+        got.update({c.detail_url: b for c, b in zip(todo, results) if b})
+        todo = [c for c, b in zip(todo, results) if b is None]
+    return got, todo
+
+
+def previous_building_ids(today: str) -> set[str]:
+    """Buildings that had units in the most recent snapshot before `today`."""
+    earlier = sorted(f for f in SNAPSHOT_DIR.glob("*.jsonl") if f.stem < today) if SNAPSHOT_DIR.exists() else []
+    if not earlier:
+        return set()
+    return {json.loads(line)["building_id"] for line in earlier[-1].read_text().splitlines() if line.strip()}
+
+
 def _row(today: str, bid: str, nb: str, u: Unit, url: str) -> dict:
     d = asdict(u)
     d.update(date=today, source="zillow", building_id=bid, neighborhood=nb, url=url)
@@ -80,30 +114,45 @@ def run(use_cache: bool = False, today: str | None = None, min_units: int = 50) 
             building_cards[bid] = Card(None, b["url"], True, bid, b["name"], b["address"], b["lat"], b["lng"])
     log.info("%d buildings, %d single listings in area", len(building_cards), len(singles))
 
-    def fetch(card: Card) -> Building | None:
+    def fetch(card: Card) -> Building | None | bool:
         try:
-            return parse_building(fetch_html(card.detail_url, use_cache=use_cache), card.detail_url)
-        except Exception as e:  # noqa: BLE001
-            log.warning("building %s failed: %s", card.detail_url, e)
+            html = fetch_html(card.detail_url, use_cache=use_cache)
+        except FirecrawlError as e:
+            log.warning("building %s not fetched: %s", card.detail_url, e)
             return None
+        try:
+            return parse_building(html, card.detail_url)
+        except Exception as e:  # noqa: BLE001
+            log.warning("building %s unusable: %s", card.detail_url, e)
+            return False
+
+    fetched, unfetched = fetch_buildings(list(building_cards.values()), fetch)
+    # A building we could not fetch would look like every unit in it was rented. If it had units last
+    # time, write nothing: a missed week is better than a week of false events.
+    had_units = previous_building_ids(today)
+    holes = sorted(c.name or c.detail_url for c in unfetched if c.building_id in had_units)
+    if holes:
+        log.error("%d buildings with listings last time could not be fetched; refusing to write snapshot: %s",
+                  len(holes), ", ".join(holes[:10]))
+        return 1
 
     rows: list[dict] = []
-    with ThreadPoolExecutor(WORKERS) as pool:
-        for card, b in zip(building_cards.values(), pool.map(fetch, building_cards.values())):
-            if b is None:
-                continue
-            lat, lng = b.lat or card.lat, b.lng or card.lng
-            nb = assign_neighborhood(lat, lng)
-            if nb is None:
-                log.info("skip %s: outside area", b.name)
-                continue
-            entry = reg.setdefault(b.building_id, {"id": b.building_id, "first_seen": today})
-            entry.update(
-                name=b.name, slug=slugify(b.name), address=b.address, lat=lat, lng=lng, neighborhood=nb,
-                url=b.url, source="zillow", unit_count=b.unit_count, last_seen=today,
-            )
-            rows.extend(_row(today, b.building_id, nb, u, b.url) for u in b.units)
-            log.info("%-40s %3d units", b.name[:40], len(b.units))
+    for card in building_cards.values():
+        b = fetched.get(card.detail_url)
+        if b is None:
+            continue
+        lat, lng = b.lat or card.lat, b.lng or card.lng
+        nb = assign_neighborhood(lat, lng)
+        if nb is None:
+            log.info("skip %s: outside area", b.name)
+            continue
+        entry = reg.setdefault(b.building_id, {"id": b.building_id, "first_seen": today})
+        entry.update(
+            name=b.name, slug=slugify(b.name), address=b.address, lat=lat, lng=lng, neighborhood=nb,
+            url=b.url, source="zillow", unit_count=b.unit_count, last_seen=today,
+        )
+        rows.extend(_row(today, b.building_id, nb, u, b.url) for u in b.units)
+        log.info("%-40s %3d units", b.name[:40], len(b.units))
 
     for c in singles:
         nb = assign_neighborhood(c.lat, c.lng) or ""

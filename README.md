@@ -52,6 +52,12 @@ parser without spending credits.
 - The headline median covers the seven core neighborhoods only (`CORE_NEIGHBORHOODS` in `geo.py`).
   West Oakland and MacArthur were added on 2026-12-14 and show up in the neighborhood medians,
   filters, change feed and building list; their first snapshot is a baseline, not "new listings".
+- A building page that cannot be fetched is retried after a pause. If a building that had listings last
+  week still cannot be fetched, the run fails and writes nothing, because the gap would otherwise show
+  up as every unit in it being rented.
+- `data/archive/` holds sparse price points from other sources (currently one Internet Archive capture
+  of a Zillow search page, 2026-11-04). They appear only in each building's "Lowest asking by size"
+  table and never enter the medians or the change feed.
 - "Rented" means a unit disappeared from the feed between snapshots. It may also have been pulled.
 - Prices are the advertised asking rent including required monthly fees where Zillow reports
   them; the base rent is kept alongside.

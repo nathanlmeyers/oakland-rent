@@ -25,6 +25,11 @@ def test_build_two_snapshots(tmp_path, monkeypatch):
     monkeypatch.setattr(build_mod, "SNAPSHOT_DIR", snaps)
     monkeypatch.setattr(build_mod, "BUILDINGS_FILE", tmp_path / "buildings.json")
     monkeypatch.setattr(build_mod, "SITE_DATA", out)
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    (arch / "2026-10-18.json").write_text(json.dumps({"date": "2026-10-18", "source": "wayback", "url": "https://web.archive.org/x",
+                                                      "buildings": [{"id": "B1", "from": {"1": 2950}, "avail": 2}]}))
+    monkeypatch.setattr(build_mod, "ARCHIVE_DIR", arch)
     db = build_mod.build()
     assert db["meta"]["dates"] == ["2026-10-15", "2026-10-22"] and db["meta"]["units_now"] == 3
     assert db["series"]["2026-10-15"]["all"] == 3000 and db["series"]["2026-10-22"]["1"] == 2800
@@ -35,6 +40,10 @@ def test_build_two_snapshots(tmp_path, monkeypatch):
     b1 = next(b for b in db["buildings"] if b["id"] == "B1")
     assert b1["units_now"] == 1 and b1["rented"] == ["B1:2"] and b1["med_prev"]["1"] == 3000 and b1["med"]["1"] == 2800
     assert db["nb_now"]["Uptown"]["0"] == 2500
+    # lowest asking by size per date, with the archived point slotted in between the two snapshots
+    assert b1["floor"] == [["2026-10-15", {"1": 3000, "2": 4000}, ""], ["2026-10-18", {"1": 2950}, "wayback"], ["2026-10-22", {"1": 2800}, ""]]
+    assert db["meta"]["archive"] == [{"date": "2026-10-18", "source": "wayback", "url": "https://web.archive.org/x", "buildings": 1}]
+    assert db["series"]["2026-10-22"]["1"] == 2800 and "2026-10-18" not in db["series"]   # archived points never enter the medians
     assert b1["net30"] == -200                                   # B1:1 fell 3000 -> 2800; the rented unit is ignored
     assert next(b for b in db["buildings"] if b["id"] == "B2")["net30"] == 100
     assert {a["name"] for a in db["meta"]["areas"]} >= {"Downtown", "West Oakland", "MacArthur"}
@@ -54,6 +63,7 @@ def test_headline_series_ignores_areas_outside_the_core(tmp_path, monkeypatch):
     monkeypatch.setattr(build_mod, "SNAPSHOT_DIR", snaps)
     monkeypatch.setattr(build_mod, "BUILDINGS_FILE", tmp_path / "buildings.json")
     monkeypatch.setattr(build_mod, "SITE_DATA", tmp_path / "db.json")
+    monkeypatch.setattr(build_mod, "ARCHIVE_DIR", tmp_path / "no-archive")
     db = build_mod.build()
     assert db["series"]["2026-12-14"]["all"] == 3000            # not dragged down by the added area
     assert db["series_all"]["2026-12-14"]["all"] == 1200        # "Everything" does include it

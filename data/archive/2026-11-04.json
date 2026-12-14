@@ -1,0 +1,261 @@
+{
+ "date": "2026-11-04",
+ "source": "wayback",
+ "captured": "2026-11-04T20:29:54Z",
+ "url": "https://web.archive.org/web/20261104202954/https://www.zillow.com/oakland-ca/rentals/?searchQueryState=%7B%22isMapVisible%22%3Atrue%2C%22mapBounds%22%3A%7B%22west%22%3A-122.31786448730469%2C%22east%22%3A-122.17641551269531%2C%22south%22%3A37.78501083665343%2C%22north%22%3A37.90687445151703%7D%2C%22filterState%22%3A%7B%22fr%22%3A%7B%22value%22%3Atrue%7D%2C%22fsba%22%3A%7B%22value%22%3Afalse%7D%2C%22fsbo%22%3A%7B%22value%22%3Afalse%7D%2C%22nc%22%3A%7B%22value%22%3Afalse%7D%2C%22lsact%22%3A%7B%22value%22%3Afalse%7D%2C%22cmsn%22%3A%7B%22value%22%3Afalse%7D%2C%22lscmsn%22%3A%7B%22value%22%3Afalse%7D%2C%22lszp%22%3A%7B%22value%22%3Afalse%7D%2C%22auc%22%3A%7B%22value%22%3Afalse%7D%2C%22fore%22%3A%7B%22value%22%3Afalse%7D%7D%2C%22isListVisible%22%3Atrue%2C%22mapZoom%22%3A13%7D",
+ "note": "Lowest asking rent per building and bedroom count, read from an Internet Archive capture of a Zillow search page. Not a full snapshot.",
+ "buildings": [
+  {
+   "id": "5XkKdz",
+   "from": {
+    "0": 2549,
+    "1": 2797,
+    "2": 3979
+   },
+   "avail": 28
+  },
+  {
+   "id": "BMXb9V",
+   "from": {
+    "0": 2392,
+    "1": 2781,
+    "2": 3704
+   },
+   "avail": 23
+  },
+  {
+   "id": "CgJ9FK",
+   "from": {
+    "2": 4813
+   },
+   "avail": 2
+  },
+  {
+   "id": "CgLNjd",
+   "from": {
+    "0": 3100,
+    "1": 3625,
+    "2": 4523,
+    "3": 7192
+   },
+   "avail": 19
+  },
+  {
+   "id": "CgzvLG",
+   "from": {
+    "0": 3180,
+    "1": 2887,
+    "2": 4733
+   },
+   "avail": 34
+  },
+  {
+   "id": "Ch7XFs",
+   "from": {
+    "0": 2782,
+    "1": 3258,
+    "2": 4187,
+    "3": 1783
+   },
+   "avail": 60
+  },
+  {
+   "id": "Cj6s4j",
+   "from": {
+    "0": 2449,
+    "1": 2865,
+    "2": 4887
+   },
+   "avail": 26
+  },
+  {
+   "id": "CjgHgV",
+   "from": {
+    "0": 2384,
+    "1": 2852,
+    "2": 3444,
+    "3": 4704
+   },
+   "avail": 28
+  },
+  {
+   "id": "CjjCP6",
+   "from": {
+    "0": 2095,
+    "1": 2824,
+    "2": 3120
+   },
+   "avail": 7
+  },
+  {
+   "id": "CjrW32",
+   "from": {
+    "1": 2769,
+    "2": 3585,
+    "3": 4243
+   },
+   "avail": 14
+  },
+  {
+   "id": "Ck828x",
+   "from": {
+    "1": 3215,
+    "2": 3995
+   },
+   "avail": 3
+  },
+  {
+   "id": "CkBD4j",
+   "from": {
+    "0": 2383
+   },
+   "avail": 2
+  },
+  {
+   "id": "CkBDVm",
+   "from": {
+    "0": 2194,
+    "1": 2803,
+    "3": 4744
+   },
+   "avail": 7
+  },
+  {
+   "id": "CkBFCM",
+   "from": {
+    "1": 3963,
+    "2": 4127
+   },
+   "avail": 10
+  },
+  {
+   "id": "CkBFNs",
+   "from": {
+    "1": 2505,
+    "2": 3495
+   },
+   "avail": 4
+  },
+  {
+   "id": "CkBFbb",
+   "from": {
+    "1": 2958,
+    "2": 3449
+   },
+   "avail": 12
+  },
+  {
+   "id": "CkBSxR",
+   "from": {
+    "0": 2449,
+    "1": 3468,
+    "2": 4740
+   },
+   "avail": 17
+  },
+  {
+   "id": "CkBT5f",
+   "from": {
+    "0": 2275,
+    "1": 2990,
+    "2": 3298
+   },
+   "avail": 15
+  },
+  {
+   "id": "CkBVJY",
+   "from": {
+    "0": 2206,
+    "1": 2490,
+    "2": 3672,
+    "3": 4078
+   },
+   "avail": 18
+  },
+  {
+   "id": "CkBbN2",
+   "from": {
+    "0": 2191,
+    "1": 2717
+   },
+   "avail": 2
+  },
+  {
+   "id": "CkBhfL",
+   "from": {
+    "1": 1895
+   },
+   "avail": 2
+  },
+  {
+   "id": "CkCPsW",
+   "from": {
+    "1": 2195
+   },
+   "avail": 2
+  },
+  {
+   "id": "CkCcqj",
+   "from": {
+    "0": 2595,
+    "1": 2795
+   },
+   "avail": 4
+  },
+  {
+   "id": "CkW6GJ",
+   "from": {
+    "0": 2121,
+    "1": 2583,
+    "2": 3607
+   },
+   "avail": 20
+  },
+  {
+   "id": "CmPcrP",
+   "from": {
+    "0": 2398,
+    "1": 2814,
+    "2": 3574
+   },
+   "avail": 15
+  },
+  {
+   "id": "Cn2tkv",
+   "from": {
+    "1": 1995
+   },
+   "avail": 3
+  },
+  {
+   "id": "CnhW5H",
+   "from": {
+    "2": 2381
+   },
+   "avail": 3
+  },
+  {
+   "id": "CnjQsJ",
+   "from": {
+    "0": 1522
+   },
+   "avail": 25
+  },
+  {
+   "id": "Cp3GJd",
+   "from": {
+    "0": 2602,
+    "1": 3191,
+    "2": 3357
+   },
+   "avail": 14
+  },
+  {
+   "id": "CrVgbg",
+   "from": {
+    "1": 2470
+   },
+   "avail": 22
+  }
+ ]
+}

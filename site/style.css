@@ -152,6 +152,17 @@ tr.link{cursor:pointer}tr.link:hover{background:var(--wash)}
 .leaflet-bar,.leaflet-bar a{border-radius:0!important;box-shadow:none}
 .leaflet-bar{border:1px solid var(--ink)!important}
 
+/* ---------- collapsible sections ---------- */
+.fold{margin-top:48px}
+.fold>summary{display:flex;align-items:center;gap:12px;cursor:pointer;list-style:none;margin:0 0 14px}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary h2{flex:1;margin:0}
+.fold>summary h2 .n{font-weight:400;color:var(--faint);letter-spacing:0}
+.fold>summary::after{content:"[ expand ]";font-size:12px;white-space:nowrap}
+.fold[open]>summary::after{content:"[ collapse ]"}
+.fold>summary:hover::after{background:var(--ink);color:var(--bg)}
+.fold:not([open])>summary{margin-bottom:0}
+
 /* ---------- map mode ---------- */
 .map.big{height:min(76vh,800px);min-height:460px;margin-top:14px}
 .map.big .leaflet-tile-pane{filter:grayscale(1) contrast(.85) brightness(1.12);opacity:.75}
