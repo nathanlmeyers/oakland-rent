@@ -35,7 +35,12 @@ jobs:
         if: ${{ !inputs.skip_scrape }}
         env:
           FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
-        run: python -m scraper scrape
+        run: |
+          if [ -z "$FIRECRAWL_API_KEY" ]; then
+            echo "::error::Set the FIRECRAWL_API_KEY Actions secret before running a scrape."
+            exit 1
+          fi
+          python -m scraper scrape
       - name: Build site data
         run: python -m scraper build
       - name: Commit snapshot

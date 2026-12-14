@@ -105,3 +105,28 @@ def test_archived_date_gets_an_estimated_median_between_its_neighbors(tmp_path, 
     b1 = next(b for b in db["buildings"] if b["id"] == "B1")
     assert b1["floor"][2] == ["2026-11-09", {"1": 2800}, "wayback", "https://web.archive.org/y1"]
     assert [a["site"] for a in db["meta"]["archive"]] == ["zillow", "trulia"]
+
+
+def test_snapshot_gap_latest_change_and_most_recent_departures(tmp_path, monkeypatch):
+    snaps = tmp_path / "snapshots"
+    snaps.mkdir()
+    monkeypatch.setattr(build_mod, "SNAPSHOT_DIR", snaps)
+    monkeypatch.setattr(build_mod, "SITE_DATA", tmp_path / "db.json")
+    monkeypatch.setattr(build_mod, "BUILDINGS_FILE", tmp_path / "registry.json")
+    reg = [{"id": "B1", "slug": "b1", "name": "B1", "address": "1 Main", "lat": 37.8,
+            "lng": -122.27, "neighborhood": "Downtown", "url": "u", "first_seen": "2026-10-15"}]
+    build_mod.BUILDINGS_FILE.write_text(json.dumps(reg))
+    first, second, third = "2026-10-15", "2026-12-10", "2026-12-14"
+    write_snap(first, snaps, [row(first, f"B1:{i}", 3000) for i in range(13)])
+    write_snap(second, snaps, [row(second, "B1:0", 2800), row(second, "B1:12", 3200)])
+    rotated = {**row(third, "B1:0", 2800), "unit_key": "B1:new-id"}
+    write_snap(third, snaps, [rotated, row(third, "B1:13", 2900)])
+    db = build_mod.build()
+    building = db["buildings"][0]
+    assert building["med_prev"]["1"] is None
+    assert len(building["rented"]) == 10 and building["rented"][0] == "B1:12"
+    assert db["unit_aliases"] == {"B1:new-id": "B1:0"}
+    assert db["units"]["B1:0"]["last_change"] == {"date": second, "from": 3000}
+    assert "last_change" not in db["units"]["B1:13"]
+    assert all(not e.get("baseline") for e in db["events"])
+    assert [e["unit_key"] for e in db["events"] if e["kind"] == "new"] == ["B1:13"]

@@ -10,6 +10,7 @@ from datetime import date, timedelta
 from . import ARCHIVE_DIR, BUILDINGS_FILE, SITE_DATA, SNAPSHOT_DIR
 from .events import diff_events, load_snapshots
 from .geo import CORE_NEIGHBORHOODS, NEIGHBORHOOD_ORDER, NEIGHBORHOODS
+from .identity import UnitIndex
 
 log = logging.getLogger("build")
 SIZES = ["all", "0", "1", "2", "3"]  # 3 = 3+ beds
@@ -109,7 +110,8 @@ def estimates(archive, floor, series, members=None) -> dict[str, dict[str, list]
 
 
 def build() -> dict:
-    snapshots = load_snapshots(SNAPSHOT_DIR)
+    index = UnitIndex()
+    snapshots = load_snapshots(SNAPSHOT_DIR, index=index)
     if not snapshots:
         raise SystemExit("no snapshots to build from")
     registry = {b["id"]: b for b in json.loads(BUILDINGS_FILE.read_text())}
@@ -119,7 +121,7 @@ def build() -> dict:
     last_date, last_rows = snapshots[-1]
     cutoff30 = (date.fromisoformat(last_date) - timedelta(days=30)).isoformat()
     week_ago = (date.fromisoformat(last_date) - timedelta(days=7)).isoformat()
-    prev_week_rows = next((rows for d, rows in reversed(snapshots) if d <= week_ago), None)
+    prev_week_rows = next((rows for d, rows in snapshots if d == week_ago), None)
 
     # --- unit histories ---
     units: dict[str, dict] = {}
@@ -129,6 +131,8 @@ def build() -> dict:
             if u is None:
                 u = units[k] = {"b": r["building_id"], "n": r.get("unit_number"), "beds": r.get("beds"),
                                 "baths": r.get("baths"), "sqft": r.get("sqft"), "h": [], "first": d, "url": r.get("url")}
+            if u["h"] and u["h"][-1][1] != r["price"]:
+                u["last_change"] = {"date": d, "from": u["h"][-1][1]}
             u["h"].append([d, r["price"]])
             u["last"] = d
             u["beds"], u["baths"], u["sqft"] = r.get("beds", u["beds"]), r.get("baths", u["baths"]), r.get("sqft", u["sqft"])
@@ -142,7 +146,8 @@ def build() -> dict:
         u["now"] = last_rows[k]["price"] if u["active"] else None
 
     # --- events (enriched) ---
-    events = diff_events(snapshots)
+    # Initial observations belong in the price histories, outside the change feed.
+    events = [e for e in diff_events(snapshots) if not e.get("baseline")]
     for e in events:
         u = units[e["unit_key"]]
         b = registry.get(e["building_id"], {})
@@ -174,11 +179,11 @@ def build() -> dict:
                   "nb": {nb: e for nb, s in series_nb.items() if (e := estimates(archive, floor, s, in_nb[nb]))}}
 
     # --- 30-day stats & highlights ---
-    recent = [e for e in events if e["date"] > cutoff30 and not e.get("baseline")]
+    recent = [e for e in events if e["date"] > cutoff30]
     stats30 = Counter(e["kind"] for e in recent)
     last_events = [e for e in events if e["date"] == last_date]
     cuts = [e for e in last_events if e["kind"] == "cut"]
-    news = [e for e in last_events if e["kind"] == "new" and not e.get("baseline")]
+    news = [e for e in last_events if e["kind"] == "new"]
     highlights = {
         "biggest_cut": min(cuts, key=lambda e: e["delta"], default=None),
         "new_low": min((e for e in cuts if e.get("lowest_yet")), key=lambda e: e["price"], default=None),
@@ -204,7 +209,7 @@ def build() -> dict:
         now_rows = by_building_now.get(bid, [])
         b_units = sorted((k for k, u in units.items() if u["b"] == bid), key=lambda k: (units[k]["now"] is None, units[k]["now"] or 0))
         b_events = [e for e in recent if e["building_id"] == bid]
-        rented = sorted((units[k] for k in b_units if not units[k]["active"]), key=lambda u: u["last"], reverse=True)
+        rented = sorted((k for k in b_units if not units[k]["active"]), key=lambda k: units[k]["last"], reverse=True)
         med_now = medians_by_size(now_rows)
         med_prev = medians_by_size(by_building_prev.get(bid, [])) if prev_week_rows is not None else {s: None for s in SIZES}
         nb_med = nb_now.get(b.get("neighborhood"), {})
@@ -217,10 +222,9 @@ def build() -> dict:
             # Net like-for-like price change over the last 30 days, among apartments still listed.
             "net30": sum(e["delta"] for e in b_events if e["kind"] in ("cut", "increase") and units[e["unit_key"]]["active"]),
             "floor": floor.get(bid, []),
-            "units": b_units, "rented": [k for k in b_units if not units[k]["active"]][:10],
+            "units": b_units, "rented": rented[:10],
             "sizes": Counter(size_of(r.get("beds")) for r in now_rows),
         })
-        _ = rented
     buildings.sort(key=lambda b: (NEIGHBORHOOD_ORDER.index(b["nb"]) if b["nb"] in NEIGHBORHOOD_ORDER else 99, b["name"]))
 
     db = {
@@ -234,6 +238,8 @@ def build() -> dict:
         "stats30": {k: stats30.get(k, 0) for k in ("cut", "increase", "rented", "new", "relisted")},
         "highlights": highlights, "nb_now": nb_now, "nb_counts": nb_now_counts,
         "events": events, "buildings": buildings, "units": units,
+        # Keep existing links to superseded feed IDs working.
+        "unit_aliases": {raw: key for raw, key in index.by_feed.items() if raw not in units},
     }
     SITE_DATA.parent.mkdir(parents=True, exist_ok=True)
     SITE_DATA.write_text(json.dumps(db, separators=(",", ":"), ensure_ascii=False))

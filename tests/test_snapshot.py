@@ -46,3 +46,35 @@ def test_previous_building_ids_uses_latest_earlier_snapshot(tmp_path, monkeypatc
     (tmp_path / "2026-12-14.jsonl").write_text(json.dumps({"building_id": "A"}) + "\n" + json.dumps({"building_id": "B"}) + "\n")
     (tmp_path / "2026-12-21.jsonl").write_text(json.dumps({"building_id": "TODAY"}) + "\n")
     assert snap.previous_building_ids("2026-12-21") == {"A", "B"}
+
+
+def test_previously_listed_building_failure_blocks_even_when_minimum_met(tmp_path, monkeypatch):
+    monkeypatch.setattr(snap, "SNAPSHOT_DIR", tmp_path)
+    monkeypatch.setattr(snap, "BUILDINGS_FILE", tmp_path / "buildings.json")
+    (tmp_path / "2026-12-10.jsonl").write_text('{"building_id": "BROKEN"}\n')
+    single = Card("123", "https://example.test/123", False, None, None, "2 Main", 37.8, -122.27, price=2000)
+    monkeypatch.setattr(snap, "discover", lambda use_cache: [card("BROKEN"), single])
+    monkeypatch.setattr(snap, "fetch_html", lambda *args, **kwargs: "<html>missing building data</html>")
+    assert snap.run(today="2026-12-14", min_units=1) == 1
+    assert not (tmp_path / "2026-12-14.jsonl").exists()
+    assert not snap.BUILDINGS_FILE.exists()
+
+    # An exhausted network retry is also unsafe. Preserve any valid run from earlier today.
+    same_day = tmp_path / "2026-12-14.jsonl"
+    same_day.write_text('{"building_id": "DOWN"}\n')
+    monkeypatch.setattr(snap, "discover", lambda use_cache: [card("DOWN"), single])
+    monkeypatch.setattr(snap, "fetch_buildings", lambda cards, fetch: ({}, cards))
+    assert snap.run(today="2026-12-14", min_units=1) == 1
+    assert same_day.read_text() == '{"building_id": "DOWN"}\n'
+    assert not snap.BUILDINGS_FILE.exists()
+
+
+def test_confirmed_empty_building_can_leave_feed(tmp_path, monkeypatch):
+    monkeypatch.setattr(snap, "SNAPSHOT_DIR", tmp_path)
+    monkeypatch.setattr(snap, "BUILDINGS_FILE", tmp_path / "buildings.json")
+    (tmp_path / "2026-12-10.jsonl").write_text('{"building_id": "B"}\n')
+    monkeypatch.setattr(snap, "discover", lambda use_cache: [card("B")])
+    html = '<script id="__NEXT_DATA__">{"building":{"buildingType":"OFFLINE","floorPlans":null}}</script>'
+    monkeypatch.setattr(snap, "fetch_html", lambda *args, **kwargs: html)
+    assert snap.run(today="2026-12-14", min_units=0) == 0
+    assert (tmp_path / "2026-12-14.jsonl").read_text() == ""

@@ -117,6 +117,8 @@
 
   /* ---------- home ---------- */
   function home() {
+    // A filter can render again before the browser dispatches the toggle event.
+    app.querySelectorAll("details[data-fold]").forEach(el => { state.open[el.dataset.fold] = el.open; });
     const m = DB.meta, B = bmap();
     // Trend chart area: the Downtown Oakland core by default, or any single neighborhood.
     const CORE = "Downtown Oakland";
@@ -140,9 +142,11 @@
     const d = real.length > 1 ? last[1] - first[1] : null, pct = d != null ? d / first[1] * 100 : null;
     const sizeLabel = SIZES.find(s => s[0] === state.size)[1];
 
-    const evs = DB.events.filter(e => (state.tab === "all" || e.kind === state.tab || (state.tab === "new" && e.kind === "relisted"))
-      && (state.beds === "any" || sizeKey(e.beds) === state.beds) && (!state.max || e.price <= +state.max) && (state.nb === "all" || e.nb === state.nb));
-    const counts = k => DB.events.filter(e => k === "all" || e.kind === k || (k === "new" && e.kind === "relisted")).length;
+    const feed = DB.events.filter(e => !e.baseline && (state.beds === "any" || sizeKey(e.beds) === state.beds)
+      && (!state.max || e.price <= +state.max) && (state.nb === "all" || e.nb === state.nb));
+    const matches = (e, tab) => tab === "all" || e.kind === tab || (tab === "new" && e.kind === "relisted");
+    const evs = feed.filter(e => matches(e, state.tab));
+    const counts = tab => feed.filter(e => matches(e, tab)).length;
     const groups = []; evs.slice(0, state.shown).forEach(e => { const g = groups[groups.length - 1]; if (g && g.d === e.date) g.items.push(e); else groups.push({ d: e.date, items: [e] }); });
 
     const H = DB.highlights, s30 = DB.stats30;
@@ -190,7 +194,7 @@
     </section>
 
     <details class="fold" data-fold="changes" ${state.open.changes ? "open" : ""}>
-      <summary><h2>Price changes <span class="n">${DB.events.length.toLocaleString()}</span></h2></summary>
+      <summary><h2>Price changes <span class="n">${feed.length.toLocaleString()}</span></h2></summary>
       <div class="filters">
         <label>Beds<select data-f="beds">${[["any", "any size"], ...SIZES.slice(1)].map(([k, l]) => `<option value="${k}" ${state.beds === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
         <label>Max rent<select data-f="max"><option value="">no max</option>${[2000, 2500, 3000, 3500, 4000, 5000, 6000].map(v => `<option value="${v}" ${state.max == v ? "selected" : ""}>${fmt(v)}</option>`).join("")}</select></label>
@@ -229,7 +233,7 @@
     const b = bslug()[slug]; if (!b) return notFound();
     const units = b.units.map(k => [k, DB.units[k]]).filter(x => x[1].active && (state.bsize === "all" || sizeKey(x[1].beds) === state.bsize));
     const unitRows = sortRows("units", units, { unit: x => x[1].n == null ? null : String(x[1].n), size: x => x[1].beds == null ? null : x[1].beds * 1e5 + (x[1].sqft || 0),
-      price: x => x[1].now, drop: x => x[1].h.length < 2 ? null : x[1].now - x[1].orig, low: x => x[1].low });
+      recent: x => x[1].last_change?.date, price: x => x[1].now, drop: x => x[1].h.length < 2 ? null : x[1].now - x[1].orig, low: x => x[1].low });
     const rented = b.rented.map(k => [k, DB.units[k]]);
     const plural = s => s === "0" ? "studios" : s + "-beds";
     const cmp = ["0", "1", "2"].map(s => { const a = b.med[s], p = b.med_prev[s]; if (a == null || p == null) return null; return `<li><span class="k">${plural(s)}</span><span class="lead"></span><span class="v">${fmt(p)} → <b>${fmt(a)}</b> ${delta(a - p)}</span></li>`; }).filter(Boolean);
@@ -255,8 +259,8 @@
     ${cmp.length ? `<section><h2>Median vs. a week ago</h2><ul class="ledger">${cmp.join("")}</ul></section>` : ""}
     <section><h2>Apartments</h2>
       <div class="row between" style="margin-bottom:14px">${seg("bsize", [["all", `all ${b.units_now}`], ...SIZES.slice(1).filter(s => b.sizes[s[0]]).map(s => [s[0], `${s[1]} ${b.sizes[s[0]]}`])], state.bsize)}</div>
-      ${units.length ? `<div class="scroll"><table><thead><tr>${sortTh("units", [["unit", "Unit", "", "asc"], ["size", "Size", "", "asc"], ["", "History", "opt"], ["price", "Asking", "r", "asc"], ["drop", "Vs. original", "r", "asc"], ["low", "Lowest", "r opt", "asc"]])}</tr></thead><tbody>
-      ${unitRows.map(([k, u]) => { const d = u.now - u.orig; return `<tr class="link" data-href="${unitHref(k)}"><td><b>${u.n ? "#" + esc(u.n) : "—"}</b></td><td class="wrap">${[sizeName(u.beds), u.sqft ? u.sqft.toLocaleString() + " sq ft" : null].filter(Boolean).join(" · ")}${u.offers && u.offers.length ? ` <span class="tag muted" title="${esc(u.offers[0])}">${esc(shortOffer(u.offers[0]))}</span>` : ""}</td><td class="opt">${spark(u.h)}</td><td class="r"><b>${fmt(u.now)}</b></td><td class="r">${u.h.length < 2 ? `<span class="faint">new</span>` : delta(d)}</td><td class="r opt">${fmt(u.low)}</td></tr>`; }).join("")}</tbody></table></div>` : `<div class="empty">no apartments listed right now.</div>`}
+      ${units.length ? `<div class="scroll"><table><thead><tr>${sortTh("units", [["unit", "Unit", "", "asc"], ["size", "Size", "", "asc"], ["", "History", "opt"], ["price", "Asking", "r", "asc"], ["drop", "Vs. original", "r", "asc"], ["low", "Lowest", "r opt", "asc"], ["recent", "Last change", "r", "desc"]])}</tr></thead><tbody>
+      ${unitRows.map(([k, u]) => { const d = u.now - u.orig; return `<tr class="link" data-href="${unitHref(k)}"><td><b>${u.n ? "#" + esc(u.n) : "—"}</b></td><td class="wrap">${[sizeName(u.beds), u.sqft ? u.sqft.toLocaleString() + " sq ft" : null].filter(Boolean).join(" · ")}${u.offers && u.offers.length ? ` <span class="tag muted" title="${esc(u.offers[0])}">${esc(shortOffer(u.offers[0]))}</span>` : ""}</td><td class="opt">${spark(u.h)}</td><td class="r"><b>${fmt(u.now)}</b></td><td class="r">${u.h.length < 2 ? `<span class="faint">—</span>` : delta(d)}</td><td class="r opt">${fmt(u.low)}</td><td class="r">${u.last_change ? fmtDate(u.last_change.date) : "—"}</td></tr>`; }).join("")}</tbody></table></div>` : `<div class="empty">no apartments listed right now.</div>`}
     </section>
     ${floorRows.length > 1 ? `<section><h2>Lowest asking by size</h2>
       ${fPts.length > 2 ? `<div class="row between">${seg("fsize", fSizes.map(([k, l]) => [k, `${l} ${fCount(k)}`]), state.fsize)}</div>${lineChart(fPts, { label: `lowest asking, ${SIZES.find(x => x[0] === state.fsize)[1]}` })}` : ""}
@@ -336,9 +340,9 @@
 
   /* ---------- unit ---------- */
   function unit(key) {
-    const u = DB.units[key]; if (!u) return notFound();
+    const u = DB.units[key] || DB.units[DB.unit_aliases?.[key]]; if (!u) return notFound();
     const b = bmap()[u.b], now = u.h[u.h.length - 1][1], d = now - u.orig;
-    const last = u.h.length > 1 ? u.h[u.h.length - 1] : null, prevP = last ? [...u.h].reverse().find(p => p[1] !== last[1]) : null;
+    const change = u.last_change;
     app.innerHTML = `<a class="crumb" href="#/b/${b ? b.slug : ""}">← ${esc(b ? b.name : "building")}</a>
     <div class="label">Apartment / ${esc(b ? b.nb : "")}</div><h1>${esc(b ? b.name : "")}${u.n ? ` <span class="un">#${esc(u.n)}</span>` : ""}</h1>
     <p class="muted">${[sizeName(u.beds), u.baths ? u.baths + " bath" : null, u.sqft ? u.sqft.toLocaleString() + " sq ft" : null].filter(Boolean).join(" · ")} · tracked weekly since ${fmtDateY(u.first)}${u.active ? "" : ` <span class="flag">no longer listed · last seen ${fmtDate(u.last)}</span>`}</p>
@@ -349,7 +353,7 @@
       ${stat(fmt(u.low), "lowest seen")}
       ${stat(fmt(u.high), "highest seen")}
     </div>
-    <p class="note">${prevP ? `Last change ${fmtDate(last[0])}: ${fmt(prevP[1])} → ${fmt(last[1])}.${now === u.low && d < 0 ? ` <span class="flag">lowest yet</span>` : ""}` : "No price changes observed yet."}${u.avail ? ` Available from ${fmtDateY(u.avail)}${u.base ? `; base rent ${fmt(u.base)} before required fees` : ""}.` : ""}</p>
+    <p class="note">${change ? `Last change ${fmtDateY(change.date)}: ${fmt(change.from)} → ${fmt(now)}.${now === u.low && d < 0 ? ` <span class="flag">lowest yet</span>` : ""}` : "No price changes observed yet."}${u.avail ? ` Available from ${fmtDateY(u.avail)}${u.base ? `; base rent ${fmt(u.base)} before required fees` : ""}.` : ""}</p>
     ${u.offers && u.offers.length ? `<p class="note"><span class="tag wrap">${esc(u.offers.join(" · "))}</span></p>` : ""}
     </section>
     <section><h2>History</h2>${lineChart(u.h, { ref: u.orig, label: "asking rent" })}

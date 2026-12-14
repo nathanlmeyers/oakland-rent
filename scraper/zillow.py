@@ -14,6 +14,7 @@ from typing import Any, Iterable
 BASE = "https://www.zillow.com"
 _NEXT_DATA_RE = re.compile(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', re.S)
 _BUILDING_ID_RE = re.compile(r"/apartments/[^/]+/[^/]+/([A-Za-z0-9]+)/?")
+_SHORT_BUILDING_ID_RE = re.compile(r"/b/[^/?#]+-([A-Za-z0-9]+)/?(?:[?#]|$)")
 
 
 @dataclass
@@ -81,7 +82,7 @@ def _find(obj: Any, key: str) -> Iterable[Any]:
 
 
 def building_id_from_url(url: str) -> str | None:
-    m = _BUILDING_ID_RE.search(url or "")
+    m = _BUILDING_ID_RE.search(url or "") or _SHORT_BUILDING_ID_RE.search(url or "")
     return m.group(1) if m else None
 
 
@@ -194,6 +195,10 @@ def parse_building(html: str, url: str) -> Building:
     b = next(_find(d, "building"), None)
     if not isinstance(b, dict):
         raise ValueError("no building in page")
+    # An offline building can explicitly have null floorPlans. A missing field
+    # means the page format is incomplete or has changed.
+    if "floorPlans" not in b or (b["floorPlans"] is None and b.get("buildingType") != "OFFLINE"):
+        raise ValueError("missing floorPlans in building")
     bid = building_id_from_url(b.get("bdpUrl") or url) or building_id_from_url(url)
     if not bid:
         raise ValueError(f"cannot derive building id from {url}")
@@ -204,10 +209,10 @@ def parse_building(html: str, url: str) -> Building:
         for u in fp.get("units") or []:
             ident = u.get("feedModelId") or u.get("unitNumber")
             if not ident:
-                continue
+                raise ValueError(f"missing unit identifier in {bid}")
             price = _int(u.get("price")) or _int(u.get("minPrice"))
             if not price:
-                continue
+                raise ValueError(f"missing price for {bid}:{ident}")
             units.append(
                 Unit(
                     unit_key=f"{bid}:{ident}",
@@ -224,8 +229,13 @@ def parse_building(html: str, url: str) -> Building:
                 )
             )
     # de-duplicate units that appear under several floor plans
-    seen: set[str] = set()
-    units = [u for u in units if not (u.unit_key in seen or seen.add(u.unit_key))]
+    seen: dict[str, Unit] = {}
+    for unit in units:
+        previous = seen.setdefault(unit.unit_key, unit)
+        if any(getattr(previous, field) != getattr(unit, field)
+               for field in ("unit_number", "beds", "baths", "sqft", "price")):
+            raise ValueError(f"conflicting offers for {unit.unit_key}")
+    units = list(seen.values())
     return Building(
         building_id=bid,
         name=b.get("buildingName") or b.get("fullAddress") or bid,
