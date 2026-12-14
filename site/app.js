@@ -38,14 +38,14 @@
 
   /* ---------- SVG line chart (single series; falling segments are red) ---------- */
   function lineChart(points, opts) {
-    // points: [[dateStr, value], ...]
+    // points: [[dateStr, value], ...]; an estimated point carries a third element [value, low, high, buildings]
     // Drawn at the container's real width so axis labels stay 11px on phones.
     const W = Math.max(280, Math.min(992, app.clientWidth - 2 * parseFloat(getComputedStyle(app).paddingLeft))), H = W < 600 ? 200 : 250, P = { l: 56, r: 10, t: 12, b: 28 };
     const pts = points.filter(p => p[1] != null);
     if (pts.length === 0) return `<div class="empty">no data yet</div>`;
     const xs = pts.map(p => day(p[0]).getTime()), ys = pts.map(p => p[1]);
     let x0 = Math.min(...xs), x1 = Math.max(...xs); if (x0 === x1) { x0 -= 864e5 * 3; x1 += 864e5 * 3; }
-    let y0 = Math.min(...ys), y1 = Math.max(...ys); const pad = Math.max(50, (y1 - y0) * 0.25); y0 -= pad; y1 += pad;
+    let y0 = Math.min(...ys, ...pts.filter(p => p[2]).map(p => p[2][1])), y1 = Math.max(...ys, ...pts.filter(p => p[2]).map(p => p[2][2])); const pad = Math.max(50, (y1 - y0) * 0.25); y0 -= pad; y1 += pad;
     const X = t => P.l + (t - x0) / (x1 - x0) * (W - P.l - P.r), Y = v => P.t + (1 - (v - y0) / (y1 - y0)) * (H - P.t - P.b);
     const down = i => i > 0 && pts[i][1] < pts[i - 1][1];
     const gy = []; for (let i = 0; i <= 4; i++) { const v = y0 + (y1 - y0) * i / 4; gy.push(`<line x1="${P.l}" x2="${W - P.r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${P.l - 10}" y="${Y(v) + 4}" text-anchor="end">${fmt(Math.round(v / 10) * 10)}</text>`); }
@@ -54,13 +54,15 @@
     const gx = []; let rightEdge = Infinity;
     for (const k of idx.reverse()) { const x = X(xs[k]); if (rightEdge - x < 64) continue; rightEdge = x; gx.push(`<text x="${x}" y="${H - 6}" text-anchor="${k === pts.length - 1 && pts.length > 1 ? "end" : k === 0 && pts.length > 1 ? "start" : "middle"}">${fmtDate(pts[k][0])}</text>`); }
     const ref = opts && opts.ref != null && opts.ref >= y0 && opts.ref <= y1 ? `<line class="ref" x1="${P.l}" x2="${W - P.r}" y1="${Y(opts.ref)}" y2="${Y(opts.ref)}"/>` : "";
-    const lines = pts.slice(1).map((p, j) => `<line class="ln${down(j + 1) ? " down" : ""}" x1="${X(xs[j]).toFixed(1)}" y1="${Y(pts[j][1]).toFixed(1)}" x2="${X(xs[j + 1]).toFixed(1)}" y2="${Y(p[1]).toFixed(1)}"/>`).join("");
+    const lines = pts.slice(1).map((p, j) => `<line class="ln${down(j + 1) ? " down" : ""}${p[2] || pts[j][2] ? " est" : ""}" x1="${X(xs[j]).toFixed(1)}" y1="${Y(pts[j][1]).toFixed(1)}" x2="${X(xs[j + 1]).toFixed(1)}" y2="${Y(p[1]).toFixed(1)}"/>`).join("");
     const s = pts.length === 1 ? 8 : 6;
-    const dots = pts.length <= 60 ? pts.map((p, i) => `<rect class="pt${down(i) ? " down" : ""}" x="${(X(xs[i]) - s / 2).toFixed(1)}" y="${(Y(p[1]) - s / 2).toFixed(1)}" width="${s}" height="${s}"/>`).join("") : "";
+    // An estimate is a hollow marker with a bar spanning its low and high.
+    const bars = pts.map((p, i) => p[2] ? `<line class="wh" x1="${X(xs[i]).toFixed(1)}" x2="${X(xs[i]).toFixed(1)}" y1="${Y(p[2][1]).toFixed(1)}" y2="${Y(p[2][2]).toFixed(1)}"/>` : "").join("");
+    const dots = pts.length <= 60 ? pts.map((p, i) => `<rect class="pt${down(i) ? " down" : ""}${p[2] ? " est" : ""}" x="${(X(xs[i]) - s / 2).toFixed(1)}" y="${(Y(p[1]) - s / 2).toFixed(1)}" width="${s}" height="${s}"/>`).join("") : "";
     const id = "c" + Math.random().toString(36).slice(2, 8);
     setTimeout(() => wireHover(id, pts, xs, X, Y, P, W, H, opts && opts.label), 0);
     return `<div class="chart" id="${id}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opts && opts.label || "Price over time")}">
-      <g class="axis">${gy.join("")}${gx.join("")}</g>${ref}${lines}${dots}
+      <g class="axis">${gy.join("")}${gx.join("")}</g>${ref}${lines}${bars}${dots}
       <line class="xh" x1="0" x2="0" y1="${P.t}" y2="${H - P.b}" style="display:none"/>
       <rect x="${P.l}" y="${P.t}" width="${W - P.l - P.r}" height="${H - P.t - P.b}" fill="transparent"/></svg><div class="tip"></div></div>`;
   }
@@ -73,7 +75,9 @@
       const cx = X(xs[k]), cy = Y(pts[k][1]);
       xh.setAttribute("x1", cx); xh.setAttribute("x2", cx); xh.style.display = "";
       tip.style.display = "block"; tip.style.left = (cx / W * r.width) + "px"; tip.style.top = (cy / H * r.height) + "px";
-      tip.innerHTML = `<b>${fmt(pts[k][1])}</b> · ${fmtDateY(pts[k][0])}${label ? " · " + esc(label) : ""}`;
+      const g = pts[k][2];
+      tip.innerHTML = g ? `<b>≈ ${fmt(g[0])}</b> · ${fmtDateY(pts[k][0])} · estimate, ${fmt(g[1])}–${fmt(g[2])}, ${g[3]} buildings`
+        : `<b>${fmt(pts[k][1])}</b> · ${fmtDateY(pts[k][0])}${label ? " · " + esc(label) : ""}`;
     };
     svg.addEventListener("mousemove", move);
     svg.addEventListener("mouseleave", () => { tip.style.display = "none"; xh.style.display = "none"; });
@@ -107,6 +111,11 @@
     const cut = state.range === "all" ? 0 : day(m.last).getTime() - { "1m": 31, "3m": 92, "6m": 183 }[state.range] * 864e5;
     const shown = series.filter(p => day(p[0]).getTime() >= cut);
     const real = shown.filter(p => p[1] != null), first = real[0], last = real[real.length - 1];
+    // Estimated medians for archived dates are plotted, but never used for the headline numbers.
+    const E = DB.series_est || {}, estSrc = (state.area === "core" ? E.core : state.area === "everything" ? E.all : (E.nb || {})[state.area]) || {};
+    const est = Object.entries(estSrc).filter(([dt, v]) => v[state.size] && day(dt).getTime() >= cut).map(([dt, v]) => [dt, v[state.size][0], v[state.size]]);
+    const plotted = [...shown, ...est].sort((a, b) => a[0] < b[0] ? -1 : 1);
+    const estNote = est.map(p => { const a = (m.archive || []).find(x => x.date === p[0]); return ` The hollow point on ${fmtDateY(p[0])} is an estimate from ${p[2][3]} buildings in ${a ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">a Wayback Machine capture</a>` : "an archived page"}, not a full snapshot; its bar spans the low and high estimate.`; }).join("");
     const d = real.length > 1 ? last[1] - first[1] : null, pct = d != null ? d / first[1] * 100 : null;
     const sizeLabel = SIZES.find(s => s[0] === state.size)[1];
 
@@ -133,8 +142,8 @@
       <div class="label">Median asking rent / <select data-f="area" aria-label="Area for the trend chart"><option value="core">${CORE}</option><option value="everything" ${state.area === "everything" ? "selected" : ""}>${ALL}</option>${m.neighborhoods.map(n => `<option ${state.area === n ? "selected" : ""}>${n}</option>`).join("")}</select></div>
       <div class="hero-row"><div class="hero-num">${fmt(last && last[1])}</div>${d != null ? `<div class="hero-delta">${delta(d)}<span class="muted">${d < 0 ? "−" : d > 0 ? "+" : ""}${Math.abs(pct).toFixed(1)}% since ${fmtDateY(first[0])}</span></div>` : ""}</div>
       <div class="row between">${seg("size", SIZES.slice(0, 4), state.size)}${seg("range", [["1m", "1m"], ["3m", "3m"], ["6m", "6m"], ["all", "all"]], state.range)}</div>
-      ${lineChart(shown, { label: `median, ${sizeLabel}` })}
-      <p class="note">${real.length < 2 ? (first ? `Only one snapshot of ${esc(areaName)} so far (${fmtDateY(first[0])}). The line fills in as weeks accumulate.` : `No ${sizeLabel} listings in ${esc(areaName)} in this period.`) : `Median asking rent, ${sizeLabel}, ${esc(areaName)}: ${fmt(first[1])} on ${fmtDateY(first[0])} → ${fmt(last[1])} on ${fmtDateY(last[0])}.`}${joinNote}</p>
+      ${lineChart(plotted, { label: `median, ${sizeLabel}` })}
+      <p class="note">${real.length < 2 ? (first ? `Only one snapshot of ${esc(areaName)} so far (${fmtDateY(first[0])}). The line fills in as weeks accumulate.` : `No ${sizeLabel} listings in ${esc(areaName)} in this period.`) : `Median asking rent, ${sizeLabel}, ${esc(areaName)}: ${fmt(first[1])} on ${fmtDateY(first[0])} → ${fmt(last[1])} on ${fmtDateY(last[0])}.`}${estNote}${joinNote}</p>
     </section>
 
     <section>

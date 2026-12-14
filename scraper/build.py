@@ -13,6 +13,7 @@ from .geo import CORE_NEIGHBORHOODS, NEIGHBORHOOD_ORDER, NEIGHBORHOODS
 
 log = logging.getLogger("build")
 SIZES = ["all", "0", "1", "2", "3"]  # 3 = 3+ beds
+EST_MIN_BUILDINGS = 10  # fewer matched buildings than this and an archived date gets no estimated median
 
 
 def size_of(beds) -> str:
@@ -62,6 +63,46 @@ def floors(snapshots, archive) -> dict[str, list]:
             out[b["id"]].append([a["date"], b["from"], a["source"]])
     for rows in out.values():
         rows.sort(key=lambda r: r[0])
+    return out
+
+
+def estimates(archive, floor, series, members=None) -> dict[str, dict[str, list]]:
+    """Estimated medians for archived dates: {date: {size: [estimate, low, high, buildings]}}.
+
+    An archive only has each building's lowest asking rent, so it cannot give a median directly.
+    Instead the nearest snapshot's median is scaled by how far those same buildings' lowest rents
+    moved (the median ratio), once from the snapshot before and once from the snapshot after.
+    The estimate is the mean of the two; low and high are the two individual results.
+    `members` limits the buildings used (None = all of them).
+    """
+    snap_floor = {bid: {d: m for d, m, src in rows if not src} for bid, rows in floor.items()}
+    dates = sorted(series)
+    out: dict[str, dict[str, list]] = {}
+    for a in archive:
+        if a["date"] in series:
+            continue
+        anchors = [max((d for d in dates if d < a["date"]), default=None), min((d for d in dates if d > a["date"]), default=None)]
+        point = {}
+        for size in SIZES:
+            guesses, n = [], 0
+            for anchor in anchors:
+                base = series[anchor].get(size) if anchor else None
+                ratios, seen = [], set()
+                for b in a["buildings"]:
+                    if members is not None and b["id"] not in members:
+                        continue
+                    then = snap_floor.get(b["id"], {}).get(anchor, {})
+                    for k, price in b["from"].items():
+                        if (size == "all" or k == size) and then.get(k):
+                            ratios.append(price / then[k])
+                            seen.add(b["id"])
+                if base and len(seen) >= EST_MIN_BUILDINGS:
+                    guesses.append(base * statistics.median(ratios))
+                    n = max(n, len(seen))
+            if guesses:
+                point[size] = [round(sum(guesses) / len(guesses)), round(min(guesses)), round(max(guesses)), n]
+        if point:
+            out[a["date"]] = point
     return out
 
 
@@ -122,6 +163,13 @@ def build() -> dict:
         for nb, rs in by_nb.items():
             series_nb.setdefault(nb, {})[d] = medians_by_size(rs)
     counts_series = {d: len(rows) for d, rows in snapshots}
+    # Estimated medians for archived dates, kept apart from the measured series above.
+    in_nb: dict[str, set] = defaultdict(set)
+    for bid, b in registry.items():
+        in_nb[b.get("neighborhood") or "Other"].add(bid)
+    core_ids = set().union(*(in_nb[n] for n in CORE_NEIGHBORHOODS))
+    series_est = {"core": estimates(archive, floor, series, core_ids), "all": estimates(archive, floor, series_all),
+                  "nb": {nb: e for nb, s in series_nb.items() if (e := estimates(archive, floor, s, in_nb[nb]))}}
 
     # --- 30-day stats & highlights ---
     recent = [e for e in events if e["date"] > cutoff30 and not e.get("baseline")]
@@ -180,7 +228,7 @@ def build() -> dict:
                  # Tracked-area boxes for the map: [west, south, east, north].
                  "archive": [{"date": a["date"], "source": a["source"], "url": a["url"], "buildings": len(a["buildings"])} for a in archive],
                  "areas": [{"name": n, "box": [w, s_, e, n_]} for n, w, s_, e, n_ in NEIGHBORHOODS]},
-        "series": series, "series_all": series_all, "series_nb": series_nb, "counts": counts_series,
+        "series": series, "series_all": series_all, "series_nb": series_nb, "series_est": series_est, "counts": counts_series,
         "stats30": {k: stats30.get(k, 0) for k in ("cut", "increase", "rented", "new", "relisted")},
         "highlights": highlights, "nb_now": nb_now, "nb_counts": nb_now_counts,
         "events": events, "buildings": buildings, "units": units,

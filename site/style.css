@@ -88,6 +88,10 @@ select{font:inherit;letter-spacing:inherit;text-transform:inherit;color:var(--in
 .chart .ln{stroke:var(--ink);stroke-width:1.5;stroke-linecap:round}
 .chart .pt{fill:var(--ink)}
 .chart .ln.down{stroke:var(--red)}.chart .pt.down{fill:var(--red)}
+.chart .ln.est{stroke-dasharray:2 5}
+.chart .pt.est,.chart .pt.est.down{fill:var(--bg);stroke:var(--ink);stroke-width:1.5}
+.chart .pt.est.down{stroke:var(--red)}
+.chart .wh{stroke:var(--ink);stroke-width:1}
 .chart .ref{stroke:var(--faint);stroke-dasharray:4 4}
 .chart .xh{stroke:var(--ink)}
 .chart .tip{position:absolute;display:none;pointer-events:none;white-space:nowrap;transform:translate(-50%,-135%);background:var(--ink);color:var(--bg);font-size:11px;padding:4px 8px}

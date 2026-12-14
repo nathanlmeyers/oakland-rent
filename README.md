@@ -56,8 +56,12 @@ parser without spending credits.
   week still cannot be fetched, the run fails and writes nothing, because the gap would otherwise show
   up as every unit in it being rented.
 - `data/archive/` holds sparse price points from other sources (currently one Internet Archive capture
-  of a Zillow search page, 2026-11-04). They appear only in each building's "Lowest asking by size"
-  table and never enter the medians or the change feed.
+  of a Zillow search page, 2026-11-04). They appear in each building's "Lowest asking by size"
+  table and never enter the measured medians or the change feed.
+- An archived date with at least 10 matched buildings also gets an estimated median on the trend
+  chart (`series_est` in `db.json`, `estimates()` in `build.py`), drawn as a hollow point. The nearest
+  snapshot's median is scaled by how far those buildings' lowest rents moved, once from the snapshot
+  before and once from the one after; the point is the mean and its bar spans the two.
 - "Rented" means a unit disappeared from the feed between snapshots. It may also have been pulled.
 - Prices are the advertised asking rent including required monthly fees where Zillow reports
   them; the base rent is kept alongside.

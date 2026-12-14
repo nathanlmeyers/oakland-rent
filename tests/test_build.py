@@ -44,6 +44,7 @@ def test_build_two_snapshots(tmp_path, monkeypatch):
     assert b1["floor"] == [["2026-10-15", {"1": 3000, "2": 4000}, ""], ["2026-10-18", {"1": 2950}, "wayback"], ["2026-10-22", {"1": 2800}, ""]]
     assert db["meta"]["archive"] == [{"date": "2026-10-18", "source": "wayback", "url": "https://web.archive.org/x", "buildings": 1}]
     assert db["series"]["2026-10-22"]["1"] == 2800 and "2026-10-18" not in db["series"]   # archived points never enter the medians
+    assert db["series_est"] == {"core": {}, "all": {}, "nb": {}}   # one building is too few to estimate a median from
     assert b1["net30"] == -200                                   # B1:1 fell 3000 -> 2800; the rented unit is ignored
     assert next(b for b in db["buildings"] if b["id"] == "B2")["net30"] == 100
     assert {a["name"] for a in db["meta"]["areas"]} >= {"Downtown", "West Oakland", "MacArthur"}
@@ -71,3 +72,28 @@ def test_headline_series_ignores_areas_outside_the_core(tmp_path, monkeypatch):
     assert db["nb_now"]["West Oakland"]["1"] == 1100 and db["meta"]["units_now"] == 3
     assert "West Oakland" in db["meta"]["neighborhoods"]
     assert db["stats30"]["new"] == 0                            # the added area's units are a baseline
+
+
+def test_archived_date_gets_an_estimated_median_between_its_neighbors(tmp_path, monkeypatch):
+    snaps = tmp_path / "snapshots"
+    snaps.mkdir()
+    reg = [{"id": b, "slug": b.lower(), "name": b, "address": "1 Main", "lat": 37.8, "lng": -122.27, "neighborhood": "Downtown", "url": "u", "first_seen": "2026-10-15"} for b in ("B1", "B2")]
+    (tmp_path / "buildings.json").write_text(json.dumps(reg))
+    # Each building lists a cheap and a dear one-bed; the median one-bed is 3500 then 3150.
+    write_snap("2026-10-15", snaps, [row("2026-10-15", "B1:1", 3000), row("2026-10-15", "B1:2", 4000), row("2026-10-15", "B2:1", 2000, bid="B2"), row("2026-10-15", "B2:2", 5000, bid="B2")])
+    write_snap("2026-12-10", snaps, [row("2026-12-10", "B1:1", 2700), row("2026-12-10", "B1:2", 3600), row("2026-12-10", "B2:1", 1800, bid="B2"), row("2026-12-10", "B2:2", 4500, bid="B2")])
+    arch = tmp_path / "archive"
+    arch.mkdir()
+    (arch / "2026-11-04.json").write_text(json.dumps({"date": "2026-11-04", "source": "wayback", "url": "https://web.archive.org/x",
+                                                      "buildings": [{"id": "B1", "from": {"1": 2850}}, {"id": "B2", "from": {"1": 1900}}]}))
+    monkeypatch.setattr(build_mod, "SNAPSHOT_DIR", snaps)
+    monkeypatch.setattr(build_mod, "BUILDINGS_FILE", tmp_path / "buildings.json")
+    monkeypatch.setattr(build_mod, "SITE_DATA", tmp_path / "db.json")
+    monkeypatch.setattr(build_mod, "ARCHIVE_DIR", arch)
+    monkeypatch.setattr(build_mod, "EST_MIN_BUILDINGS", 2)
+    db = build_mod.build()
+    assert db["series"]["2026-10-15"]["1"] == 3500 and db["series"]["2026-12-10"]["1"] == 3150
+    # Lowest rents were 95% of October's and 105.6% of December's: 3500 * 0.95 = 3325 and 3150 * 1.0556 = 3325.
+    assert db["series_est"]["core"] == {"2026-11-04": {"all": [3325, 3325, 3325, 2], "1": [3325, 3325, 3325, 2]}}
+    assert db["series_est"]["all"] == db["series_est"]["core"] and db["series_est"]["nb"]["Downtown"] == db["series_est"]["core"]
+    assert "2026-11-04" not in db["series"] and db["meta"]["dates"] == ["2026-10-15", "2026-12-10"]   # still not a snapshot
