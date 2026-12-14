@@ -45,8 +45,9 @@ def load_archive(archive_dir) -> list[dict]:
 def floors(snapshots, archive) -> dict[str, list]:
     """Per building: [date, {size: lowest asking rent}, source] for every date we have, oldest first.
 
-    Snapshot rows have source "". Archived rows carry their source name; a Zillow search card's
-    "from" price equals the lowest unit price on the building page, so the two are comparable.
+    Snapshot rows have source "". Archived rows carry their source name and the archived page's
+    URL as a fourth element; a Zillow search card's "from" price equals the lowest unit price on
+    the building page, so the two are comparable.
     """
     out: dict[str, list] = defaultdict(list)
     for d, rows in snapshots:
@@ -60,7 +61,7 @@ def floors(snapshots, archive) -> dict[str, list]:
             out[bid].append([d, m, ""])
     for a in archive:
         for b in a["buildings"]:
-            out[b["id"]].append([a["date"], b["from"], a["source"]])
+            out[b["id"]].append([a["date"], b["from"], a["source"], b.get("url") or a["url"]])
     for rows in out.values():
         rows.sort(key=lambda r: r[0])
     return out
@@ -73,13 +74,14 @@ def estimates(archive, floor, series, members=None) -> dict[str, dict[str, list]
     Instead the nearest snapshot's median is scaled by how far those same buildings' lowest rents
     moved (the median ratio), once from the snapshot before and once from the snapshot after.
     The estimate is the mean of the two; low and high are the two individual results.
-    `members` limits the buildings used (None = all of them).
+    `members` limits the buildings used (None = all of them). An archive file can opt out with
+    "median_estimate": false when its prices are too partial to carry the median.
     """
-    snap_floor = {bid: {d: m for d, m, src in rows if not src} for bid, rows in floor.items()}
+    snap_floor = {bid: {r[0]: r[1] for r in rows if not r[2]} for bid, rows in floor.items()}
     dates = sorted(series)
     out: dict[str, dict[str, list]] = {}
     for a in archive:
-        if a["date"] in series:
+        if a["date"] in series or a.get("median_estimate") is False:
             continue
         anchors = [max((d for d in dates if d < a["date"]), default=None), min((d for d in dates if d > a["date"]), default=None)]
         point = {}
@@ -226,7 +228,7 @@ def build() -> dict:
                  "units_now": len(last_rows), "buildings_now": len(by_building_now), "cadence": "weekly",
                  "neighborhoods": [n for n in NEIGHBORHOOD_ORDER if n in nb_now],
                  # Tracked-area boxes for the map: [west, south, east, north].
-                 "archive": [{"date": a["date"], "source": a["source"], "url": a["url"], "buildings": len(a["buildings"])} for a in archive],
+                 "archive": [{"date": a["date"], "source": a["source"], "site": a.get("site", "zillow"), "url": a["url"], "buildings": len(a["buildings"])} for a in archive],
                  "areas": [{"name": n, "box": [w, s_, e, n_]} for n, w, s_, e, n_ in NEIGHBORHOODS]},
         "series": series, "series_all": series_all, "series_nb": series_nb, "series_est": series_est, "counts": counts_series,
         "stats30": {k: stats30.get(k, 0) for k in ("cut", "increase", "rented", "new", "relisted")},

@@ -1,0 +1,767 @@
+{
+ "date": "2026-11-09",
+ "source": "wayback",
+ "site": "trulia",
+ "captured": "2026-11-09T11:50:44Z",
+ "url": "https://web.archive.org/web/20261109115048/https://www.trulia.com/for_rent/Oakland,Lakeside,CA/",
+ "note": "Lowest asking rent per building from Internet Archive captures of Trulia search pages for Oakland (Trulia shows the same Zillow rental listings). Each price is the listing card's minimum total monthly price, filed under the smallest size on the card. Cards were matched to tracked buildings by street address and location. Only buildings that appeared on the captured pages are included. Not used to estimate a median for the trend chart: these cards carry one size per building and mostly small buildings, and a backtest against our own snapshots (predicting the 2026-12-10 median from 2026-10-15 with this set of buildings) missed the real change.",
+ "median_estimate": false,
+ "buildings": [
+  {
+   "id": "2060161633",
+   "from": {
+    "2": 2095
+   },
+   "url": "https://web.archive.org/web/20261109115045/https://www.trulia.com/for_rent/Oakland,McClymonds,CA/"
+  },
+  {
+   "id": "5Xj9qX",
+   "from": {
+    "0": 2689
+   },
+   "url": "https://web.archive.org/web/20261109115058/https://www.trulia.com/for_rent/Oakland,Waverly,CA/"
+  },
+  {
+   "id": "5XjDCj",
+   "from": {
+    "0": 2357
+   },
+   "url": "https://web.archive.org/web/20261109115047/https://www.trulia.com/for_rent/Oakland,Produce_and_Waterfront,CA/"
+  },
+  {
+   "id": "5XjL9T",
+   "from": {
+    "1": 3992
+   },
+   "url": "https://web.archive.org/web/20261109115047/https://www.trulia.com/for_rent/Oakland,Produce_and_Waterfront,CA/"
+  },
+  {
+   "id": "5XjQJX",
+   "from": {
+    "0": 1800
+   },
+   "url": "https://web.archive.org/web/20261109115048/https://www.trulia.com/for_rent/Oakland,Lakeside,CA/"
+  },
+  {
+   "id": "5XjQqD",
+   "from": {
+    "0": 1628
+   },
+   "url": "https://web.archive.org/web/20261109115048/https://www.trulia.com/for_rent/Oakland,Lakeside,CA/"
+  },
+  {
+   "id": "5XjSZN",
+   "from": {
+    "0": 1595
+   },
+   "url": "https://web.archive.org/web/20261109115048/https://www.trulia.com/for_rent/Oakland,Lakeside,CA/"
+  },
+  {
+   "id": "5XjVPv",
+   "from": {
+    "0": 2313
+   },
+   "url": "https://web.archive.org/web/20261109115049/https://www.trulia.com/for_rent/Oakland,Downtown,CA/"
+  },
+  {
+   "id": "5Xk3K7",
+   "from": {
+    "0": 1795
+   },
+   "url": "https://web.archive.org/web/20261109115048/https://www.trulia.com/for_rent/Oakland,Lakeside,CA/"
+  },
+  {
+   "id": "5Xk3XK",
+   "from": {
+    "1": 2150
+   },
+   "url": "https://web.archive.org/web/20261109115048/https://www.trulia.com/for_rent/Oakland,Lakeside,CA/"
+  },
+  {
+   "id": "5XkKdz",
+   "from": {
+    "0": 2549
+   },
+   "url": "https://web.archive.org/web/20261109115046/https://www.trulia.com/for_rent/Oakland,San_Pablo_Gateway,CA/"
+  },
+  {
+   "id": "5Xrk7p",
+   "from": {
+    "1": 3014
+   },
+   "url": "https://web.archive.org/web/20261109115047/https://www.trulia.com/for_rent/Oakland,Produce_and_Waterfront,CA/"
+  },
+  {
+   "id": "5XrnGC",
+   "from": {
+    "0": 1731
+   },
+   "url": "https://web.archive.org/web/20261109115045/https://www.trulia.com/for_rent/Oakland,Oak_Center,CA/"
+  },
+  {
+   "id": "5Xt8hV",
+   "from": {
+    "1": 2695
+   },
+   "url": "https://web.archive.org/web/20261109115048/https://www.trulia.com/for_rent/Oakland,Lakeside,CA/"
+  },
+  {
+   "id": "5XtQKt",
+   "from": {
+    "1": 1895
+   },
+   "url": "https://web.archive.org/web/20261109115057/https://www.trulia.com/for_rent/Oakland,Temescal,CA/"
+  },
+  {
+   "id": "5Xzf7q",
+   "from": {
+    "0": 1449
+   },
+   "url": "https://web.archive.org/web/20261109115046/https://www.trulia.com/for_rent/Oakland,San_Pablo_Gateway,CA/"
+  },
+  {
+   "id": "5YBzyx",
+   "from": {
+    "1": 1895
+   },
+   "url": "https://web.archive.org/web/20261109115044/https://www.trulia.com/for_rent/Oakland,Prescott,CA/"
+  },
+  {
+   "id": "5YLFVB",
+   "from": {
+    "1": 1742
+   },
+   "url": "https://web.archive.org/web/20261109115049/https://www.trulia.com/for_rent/Oakland,Pill_Hill,CA/"
+  },
+  {
+   "id": "5YyHN7",
+   "from": {
+    "0": 1995
+   },
+   "url": "https://web.archive.org/web/20261109115044/https://www.trulia.com/for_rent/Oakland,Prescott,CA/"
+  },
+  {
+   "id": "5dZbVJ",
+   "from": {
+    "0": 3500
+   },
+   "url": "https://web.archive.org/web/20261109115045/https://www.trulia.com/for_rent/Oakland,McClymonds,CA/"
+  },
+  {
+   "id": "5k6y3W",
+   "from": {
+    "2": 2375
+   },
+   "url": "https://web.archive.org/web/20261109115046/https://www.trulia.com/for_rent/Oakland,San_Pablo_Gateway,CA/"
+  },
+  {
+   "id": "9NTjGH",
+   "from": {
+    "3": 4400
+   },
+   "url": "https://web.archive.org/web/20261109115045/https://www.trulia.com/for_rent/Oakland,McClymonds,CA/"
+  },
+  {
+   "id": "9NTkc7",
+   "from": {
+    "0": 1595
+   },
+   "url": "https://web.archive.org/web/20261109115047/https://www.trulia.com/for_rent/Oakland,Chinatown,CA/"
+  },
+  {
+   "id": "9NTrRQ",
+   "from": {
+    "1": 2400
+   },
+   "url": "https://web.archive.org/web/20261109115057/https://www.trulia.com/for_rent/Oakland,Mosswood,CA/"
+  },
+  {
+   "id": "9NTspm",
+   "from": {
+    "0": 1600
+   },
+   "url": "https://web.archive.org/web/20261109115047/https://www.trulia.com/for_rent/Oakland,Longfellow,CA/"
+  },
+  {
+   "id": "9hdJJc",
+   "from": {
+    "3": 2895
+   },
+   "url": "https://web.archive.org/web/20261109115049/https://www.trulia.com/for_rent/Oakland,Downtown,CA/"
+  },
+  {
+   "id": "BMXb9V",
+   "from": {
+    "0": 2392
+   },
+   "url": "https://web.archive.org/web/20261109115058/https://www.trulia.com/for_rent/Oakland,Waverly,CA/"
+  },
+  {
+   "id": "C33kyQ",
+   "from": {
+    "1": 1565
+   },
+   "url": "https://web.archive.org/web/20261109115057/https://www.trulia.com/for_rent/Oakland,Temescal,CA/"
+  },
+  {
+   "id": "Cfywnz",
+   "from": {
+    "1": 2100
+   },
+   "url": "https://web.archive.org/web/20261109115044/https://www.trulia.com/for_rent/Oakland,Acorn,CA/"
+  },
+  {
+   "id": "CgJ9FK",
+   "from": {
+    "2": 4813
+   },
+   "url": "https://web.archive.org/web/20261109115059/https://www.trulia.com/for_rent/Oakland,Piedmont_Avenue,CA/"
+  },
+  {
+   "id": "CgLNjd",
+   "from": {
+    "0": 3100
+   },
+   "url": "https://web.archive.org/web/20261109115057/https://www.trulia.com/for_rent/Oakland,Mosswood,CA/"
+  },
+  {
+   "id": "Cghmgq",
+   "from": {
+    "0": 2767
+   },
+   "url": "https://web.archive.org/web/20261109115049/https://www.trulia.com/for_rent/Oakland,Downtown,CA/"
+  },
+  {
+   "id": "CgsXvd",
+   "from": {
+    "0": 2809
+   },
+   "url": "https://web.archive.org/web/20261109115049/https://www.trulia.com/for_rent/Oakland,Downtown,CA/"
+  },
+  {
+   "id": "CgzvLG",
+   "from": {
+    "0": 2783
+   },
+   "url": "https://web.archive.org/web/20261109115058/https://www.trulia.com/for_rent/Oakland,Waverly,CA/"
+  },
+  {
+   "id": "ChVRB5",
+   "from": {
+    "0": 1495
+   },
+   "url": "https://web.archive.org/web/20261109115045/https://www.trulia.com/for_rent/Oakland,Clawson,CA/"
+  },
+  {
+   "id": "ChVdNW",
+   "from": {
+    "0": 2422
+   },
+   "url": "https://web.archive.org/web/20261109115048/https://www.trulia.com/for_rent/Oakland,Lakeside,CA/"
+  },
+  {
+   "id": "ChVfBY",
+   "from": {
+    "1": 995
+   },
+   "url": "https://web.archive.org/web/20261109115046/https://www.trulia.com/for_rent/Oakland,San_Pablo_Gateway,CA/"
+  },
+  {
+   "id": "Cj6s4j",
+   "from": {
+    "0": 2491
+   },
+   "url": "https://web.archive.org/web/20261109115058/https://www.trulia.com/for_rent/Oakland,Waverly,CA/"
+  },
+  {
+   "id": "CjKLHg",
+   "from": {
+    "3": 3400
+   },
+   "url": "https://web.archive.org/web/20261109115057/https://www.trulia.com/for_rent/Oakland,Temescal,CA/"
+  },
+  {
+   "id": "CjfG35",
+   "from": {
+    "0": 1595
+   },
+   "url": "https://web.archive.org/web/20261109115048/https://www.trulia.com/for_rent/Oakland,Lakeside,CA/"
+  },
+  {
+   "id": "CjfLR8",
+   "from": {
+    "2": 2395
+   },
+   "url": "https://web.archive.org/web/20261109115058/https://www.trulia.com/for_rent/Oakland,Oakland_Avenue_Harrison_Street,CA/"
+  },
+  {
+   "id": "CjfM3J",
+   "from": {
+    "1": 2603
+   },
+   "url": "https://web.archive.org/web/20261109115058/https://www.trulia.com/for_rent/Oakland,Oakland_Avenue_Harrison_Street,CA/"
+  },
+  {
+   "id": "CjfYK7",
+   "from": {
+    "0": 2392
+   },
+   "url": "https://web.archive.org/web/20261109115049/https://www.trulia.com/for_rent/Oakland,Pill_Hill,CA/"
+  },
+  {
+   "id": "CjgHgV",
+   "from": {
+    "0": 2382
+   },
+   "url": "https://web.archive.org/web/20261109115048/https://www.trulia.com/for_rent/Oakland,Civic_Center,CA/"
+  },
+  {
+   "id": "Cjhq3b",
+   "from": {
+    "2": 2595
+   },
+   "url": "https://web.archive.org/web/20261109115048/https://www.trulia.com/for_rent/Oakland,Lakeside,CA/"
+  },
+  {
+   "id": "CjjCP6",
+   "from": {
+    "0": 2095
+   },
+   "url": "https://web.archive.org/web/20261109115045/https://www.trulia.com/for_rent/Oakland,Clawson,CA/"
+  },
+  {
+   "id": "CjrJVF",
+   "from": {
+    "0": 2539
+   },
+   "url": "https://web.archive.org/web/20261109115048/https://www.trulia.com/for_rent/Oakland,Lakeside,CA/"
+  },
+  {
+   "id": "CjrW32",
+   "from": {
+    "1": 2769
+   },
+   "url": "https://web.archive.org/web/20261109115058/https://www.trulia.com/for_rent/Oakland,Waverly,CA/"
+  },
+  {
+   "id": "Ck828x",
+   "from": {
+    "1": 3210
+   },
+   "url": "https://web.archive.org/web/20261109115046/https://www.trulia.com/for_rent/Oakland,San_Pablo_Gateway,CA/"
+  },
+  {
+   "id": "Ck8R3c",
+   "from": {
+    "0": 1632
+   },
+   "url": "https://web.archive.org/web/20261109115049/https://www.trulia.com/for_rent/Oakland,Pill_Hill,CA/"
+  },
+  {
+   "id": "Ck8zkQ",
+   "from": {
+    "0": 1500
+   },
+   "url": "https://web.archive.org/web/20261109115058/https://www.trulia.com/for_rent/Oakland,Waverly,CA/"
+  },
+  {
+   "id": "CkBCzR",
+   "from": {
+    "0": 1495
+   },
+   "url": "https://web.archive.org/web/20261109115047/https://www.trulia.com/for_rent/Oakland,Chinatown,CA/"
+  },
+  {
+   "id": "CkBD4j",
+   "from": {
+    "0": 2400
+   },
+   "url": "https://web.archive.org/web/20261109115050/https://www.trulia.com/for_rent/Oakland,Northgate,CA/"
+  },
+  {
+   "id": "CkBDT6",
+   "from": {
+    "0": 1392
+   },
+   "url": "https://web.archive.org/web/20261109115044/https://www.trulia.com/for_rent/Oakland,Prescott,CA/"
+  },
+  {
+   "id": "CkBDTq",
+   "from": {
+    "0": 2475
+   },
+   "url": "https://web.archive.org/web/20261109115049/https://www.trulia.com/for_rent/Oakland,Pill_Hill,CA/"
+  },
+  {
+   "id": "CkBDVm",
+   "from": {
+    "0": 2455
+   },
+   "url": "https://web.archive.org/web/20261109115047/https://www.trulia.com/for_rent/Oakland,Produce_and_Waterfront,CA/"
+  },
+  {
+   "id": "CkBF89",
+   "from": {
+    "0": 1950
+   },
+   "url": "https://web.archive.org/web/20261109115044/https://www.trulia.com/for_rent/Oakland,Acorn,CA/"
+  },
+  {
+   "id": "CkBFCM",
+   "from": {
+    "1": 3472
+   },
+   "url": "https://web.archive.org/web/20261109115049/https://www.trulia.com/for_rent/Oakland,Downtown,CA/"
+  },
+  {
+   "id": "CkBFNs",
+   "from": {
+    "1": 2505
+   },
+   "url": "https://web.archive.org/web/20261109115047/https://www.trulia.com/for_rent/Oakland,Old_City,CA/"
+  },
+  {
+   "id": "CkBFQJ",
+   "from": {
+    "2": 3458
+   },
+   "url": "https://web.archive.org/web/20261109115050/https://www.trulia.com/for_rent/Oakland,Northgate,CA/"
+  },
+  {
+   "id": "CkBFRP",
+   "from": {
+    "0": 2215
+   },
+   "url": "https://web.archive.org/web/20261109115046/https://www.trulia.com/for_rent/Oakland,San_Pablo_Gateway,CA/"
+  },
+  {
+   "id": "CkBFbb",
+   "from": {
+    "0": 2740
+   },
+   "url": "https://web.archive.org/web/20261109115048/https://www.trulia.com/for_rent/Oakland,Lakeside,CA/"
+  },
+  {
+   "id": "CkBFcY",
+   "from": {
+    "1": 1775
+   },
+   "url": "https://web.archive.org/web/20261109115048/https://www.trulia.com/for_rent/Oakland,Lakeside,CA/"
+  },
+  {
+   "id": "CkBS4L",
+   "from": {
+    "2": 3219
+   },
+   "url": "https://web.archive.org/web/20261109115050/https://www.trulia.com/for_rent/Oakland,Northgate,CA/"
+  },
+  {
+   "id": "CkBSCT",
+   "from": {
+    "0": 2763
+   },
+   "url": "https://web.archive.org/web/20261109115058/https://www.trulia.com/for_rent/Oakland,Waverly,CA/"
+  },
+  {
+   "id": "CkBSwy",
+   "from": {
+    "2": 2295
+   },
+   "url": "https://web.archive.org/web/20261109115048/https://www.trulia.com/for_rent/Oakland,Lakeside,CA/"
+  },
+  {
+   "id": "CkBSxR",
+   "from": {
+    "0": 2438
+   },
+   "url": "https://web.archive.org/web/20261109115049/https://www.trulia.com/for_rent/Oakland,Downtown,CA/"
+  },
+  {
+   "id": "CkBT5f",
+   "from": {
+    "0": 2275
+   },
+   "url": "https://web.archive.org/web/20261109115049/https://www.trulia.com/for_rent/Oakland,Downtown,CA/"
+  },
+  {
+   "id": "CkBVJY",
+   "from": {
+    "0": 2156
+   },
+   "url": "https://web.archive.org/web/20261109115047/https://www.trulia.com/for_rent/Oakland,Produce_and_Waterfront,CA/"
+  },
+  {
+   "id": "CkBVMT",
+   "from": {
+    "0": 2205
+   },
+   "url": "https://web.archive.org/web/20261109115047/https://www.trulia.com/for_rent/Oakland,Longfellow,CA/"
+  },
+  {
+   "id": "CkBWfb",
+   "from": {
+    "1": 1895
+   },
+   "url": "https://web.archive.org/web/20261109115058/https://www.trulia.com/for_rent/Oakland,Oakland_Avenue_Harrison_Street,CA/"
+  },
+  {
+   "id": "CkBZyv",
+   "from": {
+    "1": 2581
+   },
+   "url": "https://web.archive.org/web/20261109115050/https://www.trulia.com/for_rent/Oakland,Northgate,CA/"
+  },
+  {
+   "id": "CkBbN2",
+   "from": {
+    "0": 2191
+   },
+   "url": "https://web.archive.org/web/20261109115058/https://www.trulia.com/for_rent/Oakland,Waverly,CA/"
+  },
+  {
+   "id": "CkBbQw",
+   "from": {
+    "0": 2198
+   },
+   "url": "https://web.archive.org/web/20261109115045/https://www.trulia.com/for_rent/Oakland,Clawson,CA/"
+  },
+  {
+   "id": "CkBbqR",
+   "from": {
+    "1": 2300
+   },
+   "url": "https://web.archive.org/web/20261109115049/https://www.trulia.com/for_rent/Oakland,Pill_Hill,CA/"
+  },
+  {
+   "id": "CkBhfL",
+   "from": {
+    "1": 1895
+   },
+   "url": "https://web.archive.org/web/20261109115058/https://www.trulia.com/for_rent/Oakland,Oakland_Avenue_Harrison_Street,CA/"
+  },
+  {
+   "id": "CkCPXg",
+   "from": {
+    "0": 1465
+   },
+   "url": "https://web.archive.org/web/20261109115047/https://www.trulia.com/for_rent/Oakland,Old_City,CA/"
+  },
+  {
+   "id": "CkCPsW",
+   "from": {
+    "1": 2195
+   },
+   "url": "https://web.archive.org/web/20261109115048/https://www.trulia.com/for_rent/Oakland,Lakeside,CA/"
+  },
+  {
+   "id": "CkCR3w",
+   "from": {
+    "1": 2790
+   },
+   "url": "https://web.archive.org/web/20261109115058/https://www.trulia.com/for_rent/Oakland,Oakland_Avenue_Harrison_Street,CA/"
+  },
+  {
+   "id": "CkCcqj",
+   "from": {
+    "0": 2595
+   },
+   "url": "https://web.archive.org/web/20261109115048/https://www.trulia.com/for_rent/Oakland,Lakeside,CA/"
+  },
+  {
+   "id": "CkCjTR",
+   "from": {
+    "1": 2432
+   },
+   "url": "https://web.archive.org/web/20261109115047/https://www.trulia.com/for_rent/Oakland,Produce_and_Waterfront,CA/"
+  },
+  {
+   "id": "CkCm7h",
+   "from": {
+    "1": 2996
+   },
+   "url": "https://web.archive.org/web/20261109115058/https://www.trulia.com/for_rent/Oakland,Oakland_Avenue_Harrison_Street,CA/"
+  },
+  {
+   "id": "CkFH4Z",
+   "from": {
+    "1": 1745
+   },
+   "url": "https://web.archive.org/web/20261109115058/https://www.trulia.com/for_rent/Oakland,Oakland_Avenue_Harrison_Street,CA/"
+  },
+  {
+   "id": "CkQ7Tr",
+   "from": {
+    "0": 1698
+   },
+   "url": "https://web.archive.org/web/20261109115047/https://www.trulia.com/for_rent/Oakland,Produce_and_Waterfront,CA/"
+  },
+  {
+   "id": "CkftbW",
+   "from": {
+    "0": 1526
+   },
+   "url": "https://web.archive.org/web/20261109115050/https://www.trulia.com/for_rent/Oakland,Northgate,CA/"
+  },
+  {
+   "id": "CkkgSg",
+   "from": {
+    "0": 2341
+   },
+   "url": "https://web.archive.org/web/20261109115046/https://www.trulia.com/for_rent/Oakland,San_Pablo_Gateway,CA/"
+  },
+  {
+   "id": "CkmYWJ",
+   "from": {
+    "0": 1606
+   },
+   "url": "https://web.archive.org/web/20261109115048/https://www.trulia.com/for_rent/Oakland,Lakeside,CA/"
+  },
+  {
+   "id": "CknqbH",
+   "from": {
+    "0": 1050
+   },
+   "url": "https://web.archive.org/web/20261109115049/https://www.trulia.com/for_rent/Oakland,Downtown,CA/"
+  },
+  {
+   "id": "CknqbP",
+   "from": {
+    "0": 1560
+   },
+   "url": "https://web.archive.org/web/20261109115045/https://www.trulia.com/for_rent/Oakland,McClymonds,CA/"
+  },
+  {
+   "id": "CmPcqk",
+   "from": {
+    "0": 1558
+   },
+   "url": "https://web.archive.org/web/20261109115045/https://www.trulia.com/for_rent/Oakland,McClymonds,CA/"
+  },
+  {
+   "id": "CmPcrP",
+   "from": {
+    "0": 2348
+   },
+   "url": "https://web.archive.org/web/20261109115048/https://www.trulia.com/for_rent/Oakland,Lakeside,CA/"
+  },
+  {
+   "id": "CmPdMT",
+   "from": {
+    "1": 3495
+   },
+   "url": "https://web.archive.org/web/20261109115048/https://www.trulia.com/for_rent/Oakland,Lakeside,CA/"
+  },
+  {
+   "id": "CmPf7B",
+   "from": {
+    "0": 1500
+   },
+   "url": "https://web.archive.org/web/20261109115048/https://www.trulia.com/for_rent/Oakland,Lakeside,CA/"
+  },
+  {
+   "id": "CmPfKj",
+   "from": {
+    "3": 2495
+   },
+   "url": "https://web.archive.org/web/20261109115050/https://www.trulia.com/for_rent/Oakland,Northgate,CA/"
+  },
+  {
+   "id": "Cn2tkv",
+   "from": {
+    "1": 1995
+   },
+   "url": "https://web.archive.org/web/20261109115044/https://www.trulia.com/for_rent/Oakland,Prescott,CA/"
+  },
+  {
+   "id": "CnWyYH",
+   "from": {
+    "1": 1999
+   },
+   "url": "https://web.archive.org/web/20261109115044/https://www.trulia.com/for_rent/Oakland,South_Prescott,CA/"
+  },
+  {
+   "id": "CnhW5H",
+   "from": {
+    "2": 2456
+   },
+   "url": "https://web.archive.org/web/20261109115048/https://www.trulia.com/for_rent/Oakland,Lakeside,CA/"
+  },
+  {
+   "id": "CnjQsJ",
+   "from": {
+    "0": 1522
+   },
+   "url": "https://web.archive.org/web/20261109115047/https://www.trulia.com/for_rent/Oakland,Longfellow,CA/"
+  },
+  {
+   "id": "Cp3GJd",
+   "from": {
+    "0": 2607
+   },
+   "url": "https://web.archive.org/web/20261109115057/https://www.trulia.com/for_rent/Oakland,Mosswood,CA/"
+  },
+  {
+   "id": "Cpsh9W",
+   "from": {
+    "0": 1575
+   },
+   "url": "https://web.archive.org/web/20261109115047/https://www.trulia.com/for_rent/Oakland,Longfellow,CA/"
+  },
+  {
+   "id": "CqNXw8",
+   "from": {
+    "2": 4500
+   },
+   "url": "https://web.archive.org/web/20261109115048/https://www.trulia.com/for_rent/Oakland,Civic_Center,CA/"
+  },
+  {
+   "id": "CqxG8K",
+   "from": {
+    "0": 1400
+   },
+   "url": "https://web.archive.org/web/20261109115044/https://www.trulia.com/for_rent/Oakland,Prescott,CA/"
+  },
+  {
+   "id": "Cr4HDc",
+   "from": {
+    "0": 1482
+   },
+   "url": "https://web.archive.org/web/20261109115046/https://www.trulia.com/for_rent/Oakland,San_Pablo_Gateway,CA/"
+  },
+  {
+   "id": "CrV4Xv",
+   "from": {
+    "1": 895
+   },
+   "url": "https://web.archive.org/web/20261109115049/https://www.trulia.com/for_rent/Oakland,Downtown,CA/"
+  },
+  {
+   "id": "CrVgbg",
+   "from": {
+    "1": 2470
+   },
+   "url": "https://web.archive.org/web/20261109115047/https://www.trulia.com/for_rent/Oakland,Produce_and_Waterfront,CA/"
+  },
+  {
+   "id": "CrnP8K",
+   "from": {
+    "0": 1550
+   },
+   "url": "https://web.archive.org/web/20261109115049/https://www.trulia.com/for_rent/Oakland,Pill_Hill,CA/"
+  },
+  {
+   "id": "Cv9Z8p",
+   "from": {
+    "2": 1950
+   },
+   "url": "https://web.archive.org/web/20261109115047/https://www.trulia.com/for_rent/Oakland,Longfellow,CA/"
+  },
+  {
+   "id": "CvLTRC",
+   "from": {
+    "2": 2900
+   },
+   "url": "https://web.archive.org/web/20261109115045/https://www.trulia.com/for_rent/Oakland,McClymonds,CA/"
+  }
+ ]
+}

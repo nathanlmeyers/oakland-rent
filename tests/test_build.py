@@ -41,8 +41,8 @@ def test_build_two_snapshots(tmp_path, monkeypatch):
     assert b1["units_now"] == 1 and b1["rented"] == ["B1:2"] and b1["med_prev"]["1"] == 3000 and b1["med"]["1"] == 2800
     assert db["nb_now"]["Uptown"]["0"] == 2500
     # lowest asking by size per date, with the archived point slotted in between the two snapshots
-    assert b1["floor"] == [["2026-10-15", {"1": 3000, "2": 4000}, ""], ["2026-10-18", {"1": 2950}, "wayback"], ["2026-10-22", {"1": 2800}, ""]]
-    assert db["meta"]["archive"] == [{"date": "2026-10-18", "source": "wayback", "url": "https://web.archive.org/x", "buildings": 1}]
+    assert b1["floor"] == [["2026-10-15", {"1": 3000, "2": 4000}, ""], ["2026-10-18", {"1": 2950}, "wayback", "https://web.archive.org/x"], ["2026-10-22", {"1": 2800}, ""]]
+    assert db["meta"]["archive"] == [{"date": "2026-10-18", "source": "wayback", "site": "zillow", "url": "https://web.archive.org/x", "buildings": 1}]
     assert db["series"]["2026-10-22"]["1"] == 2800 and "2026-10-18" not in db["series"]   # archived points never enter the medians
     assert db["series_est"] == {"core": {}, "all": {}, "nb": {}}   # one building is too few to estimate a median from
     assert b1["net30"] == -200                                   # B1:1 fell 3000 -> 2800; the rented unit is ignored
@@ -97,3 +97,11 @@ def test_archived_date_gets_an_estimated_median_between_its_neighbors(tmp_path, 
     assert db["series_est"]["core"] == {"2026-11-04": {"all": [3325, 3325, 3325, 2], "1": [3325, 3325, 3325, 2]}}
     assert db["series_est"]["all"] == db["series_est"]["core"] and db["series_est"]["nb"]["Downtown"] == db["series_est"]["core"]
     assert "2026-11-04" not in db["series"] and db["meta"]["dates"] == ["2026-10-15", "2026-12-10"]   # still not a snapshot
+    # An archive that opts out still feeds each building's price table, but gets no estimated median.
+    (arch / "2026-11-09.json").write_text(json.dumps({"date": "2026-11-09", "source": "wayback", "site": "trulia", "url": "https://web.archive.org/y", "median_estimate": False,
+                                                      "buildings": [{"id": "B1", "from": {"1": 2800}, "url": "https://web.archive.org/y1"}, {"id": "B2", "from": {"1": 1850}}]}))
+    db = build_mod.build()
+    assert list(db["series_est"]["core"]) == ["2026-11-04"]
+    b1 = next(b for b in db["buildings"] if b["id"] == "B1")
+    assert b1["floor"][2] == ["2026-11-09", {"1": 2800}, "wayback", "https://web.archive.org/y1"]
+    assert [a["site"] for a in db["meta"]["archive"]] == ["zillow", "trulia"]

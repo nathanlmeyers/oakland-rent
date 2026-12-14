@@ -55,13 +55,19 @@ parser without spending credits.
 - A building page that cannot be fetched is retried after a pause. If a building that had listings last
   week still cannot be fetched, the run fails and writes nothing, because the gap would otherwise show
   up as every unit in it being rented.
-- `data/archive/` holds sparse price points from other sources (currently one Internet Archive capture
-  of a Zillow search page, 2026-11-04). They appear in each building's "Lowest asking by size"
-  table and never enter the measured medians or the change feed.
+- `data/archive/` holds sparse price points from Internet Archive captures: a Zillow search page
+  (2026-11-04), Trulia search pages (2026-10-17, 10-27, 11-09, 11-11, 11-18, 11-19; Trulia shows
+  the same Zillow listings) and one building's RentCafe page (2026-11-24). They appear in each
+  building's "Lowest asking by size" chart and table and never enter the measured medians or the
+  change feed. A Trulia card gives one price for a range of sizes; it is filed under the smallest
+  size, and skipped for buildings whose cheapest apartment has not always been their smallest.
 - An archived date with at least 10 matched buildings also gets an estimated median on the trend
   chart (`series_est` in `db.json`, `estimates()` in `build.py`), drawn as a hollow point. The nearest
   snapshot's median is scaled by how far those buildings' lowest rents moved, once from the snapshot
   before and once from the one after; the point is the mean and its bar spans the two.
+  An archive file with `"median_estimate": false` is left out. The Trulia files are: predicting the
+  2026-12-10 median from 2026-10-15 with only their buildings and sizes gave no change, against a
+  real fall of $206, so they cannot carry the median.
 - "Rented" means a unit disappeared from the feed between snapshots. It may also have been pulled.
 - Prices are the advertised asking rent including required monthly fees where Zillow reports
   them; the base rent is kept alongside.

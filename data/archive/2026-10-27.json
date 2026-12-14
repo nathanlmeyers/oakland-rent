@@ -1,0 +1,200 @@
+{
+ "date": "2026-10-27",
+ "source": "wayback",
+ "site": "trulia",
+ "captured": "2026-10-27T07:01:31Z",
+ "url": "https://web.archive.org/web/20261027070131/https://www.trulia.com/for_rent/Oakland,CA/",
+ "note": "Lowest asking rent per building from Internet Archive captures of Trulia search pages for Oakland (Trulia shows the same Zillow rental listings). Each price is the listing card's minimum total monthly price, filed under the smallest size on the card. Cards were matched to tracked buildings by street address and location. Only buildings that appeared on the captured pages are included. Not used to estimate a median for the trend chart: these cards carry one size per building and mostly small buildings, and a backtest against our own snapshots (predicting the 2026-12-10 median from 2026-10-15 with this set of buildings) missed the real change.",
+ "median_estimate": false,
+ "buildings": [
+  {
+   "id": "5XkKdz",
+   "from": {
+    "0": 2570
+   },
+   "url": "https://web.archive.org/web/20261027070131/https://www.trulia.com/for_rent/Oakland,CA/"
+  },
+  {
+   "id": "BMXb9V",
+   "from": {
+    "0": 2440
+   },
+   "url": "https://web.archive.org/web/20261027070131/https://www.trulia.com/for_rent/Oakland,CA/"
+  },
+  {
+   "id": "CgJ9FK",
+   "from": {
+    "2": 4813
+   },
+   "url": "https://web.archive.org/web/20261027070131/https://www.trulia.com/for_rent/Oakland,CA/"
+  },
+  {
+   "id": "CgLNjd",
+   "from": {
+    "0": 3065
+   },
+   "url": "https://web.archive.org/web/20261027070131/https://www.trulia.com/for_rent/Oakland,CA/"
+  },
+  {
+   "id": "CgsXvd",
+   "from": {
+    "0": 3225
+   },
+   "url": "https://web.archive.org/web/20261027070131/https://www.trulia.com/for_rent/Oakland,CA/"
+  },
+  {
+   "id": "CgzvLG",
+   "from": {
+    "0": 2849
+   },
+   "url": "https://web.archive.org/web/20261027070131/https://www.trulia.com/for_rent/Oakland,CA/"
+  },
+  {
+   "id": "Cj6s4j",
+   "from": {
+    "0": 2748
+   },
+   "url": "https://web.archive.org/web/20261027070131/https://www.trulia.com/for_rent/Oakland,CA/"
+  },
+  {
+   "id": "CjgHgV",
+   "from": {
+    "0": 2428
+   },
+   "url": "https://web.archive.org/web/20261027070131/https://www.trulia.com/for_rent/Oakland,CA/"
+  },
+  {
+   "id": "CjjCP6",
+   "from": {
+    "0": 2095
+   },
+   "url": "https://web.archive.org/web/20261027070131/https://www.trulia.com/for_rent/Oakland,CA/"
+  },
+  {
+   "id": "CjrW32",
+   "from": {
+    "1": 2987
+   },
+   "url": "https://web.archive.org/web/20261027070131/https://www.trulia.com/for_rent/Oakland,CA/"
+  },
+  {
+   "id": "CkBD4j",
+   "from": {
+    "0": 2214
+   },
+   "url": "https://web.archive.org/web/20261027070131/https://www.trulia.com/for_rent/Oakland,CA/"
+  },
+  {
+   "id": "CkBDVm",
+   "from": {
+    "0": 2110
+   },
+   "url": "https://web.archive.org/web/20261027070131/https://www.trulia.com/for_rent/Oakland,CA/"
+  },
+  {
+   "id": "CkBFCM",
+   "from": {
+    "1": 2571
+   },
+   "url": "https://web.archive.org/web/20261027070131/https://www.trulia.com/for_rent/Oakland,CA/"
+  },
+  {
+   "id": "CkBFNs",
+   "from": {
+    "1": 2495
+   },
+   "url": "https://web.archive.org/web/20261027070131/https://www.trulia.com/for_rent/Oakland,CA/"
+  },
+  {
+   "id": "CkBFbb",
+   "from": {
+    "1": 3075
+   },
+   "url": "https://web.archive.org/web/20261027070131/https://www.trulia.com/for_rent/Oakland,CA/"
+  },
+  {
+   "id": "CkBSxR",
+   "from": {
+    "0": 2681
+   },
+   "url": "https://web.archive.org/web/20261027070131/https://www.trulia.com/for_rent/Oakland,CA/"
+  },
+  {
+   "id": "CkBT5f",
+   "from": {
+    "0": 2462
+   },
+   "url": "https://web.archive.org/web/20261027070131/https://www.trulia.com/for_rent/Oakland,CA/"
+  },
+  {
+   "id": "CkBVJY",
+   "from": {
+    "0": 2281
+   },
+   "url": "https://web.archive.org/web/20261027070131/https://www.trulia.com/for_rent/Oakland,CA/"
+  },
+  {
+   "id": "CkBZyv",
+   "from": {
+    "1": 2595
+   },
+   "url": "https://web.archive.org/web/20261027070131/https://www.trulia.com/for_rent/Oakland,CA/"
+  },
+  {
+   "id": "CkBbN2",
+   "from": {
+    "1": 2619
+   },
+   "url": "https://web.archive.org/web/20261027070131/https://www.trulia.com/for_rent/Oakland,CA/"
+  },
+  {
+   "id": "CkBhfL",
+   "from": {
+    "1": 1895
+   },
+   "url": "https://web.archive.org/web/20261027070131/https://www.trulia.com/for_rent/Oakland,CA/"
+  },
+  {
+   "id": "CkCcqj",
+   "from": {
+    "0": 2595
+   },
+   "url": "https://web.archive.org/web/20261027070131/https://www.trulia.com/for_rent/Oakland,CA/"
+  },
+  {
+   "id": "CmPcrP",
+   "from": {
+    "0": 2423
+   },
+   "url": "https://web.archive.org/web/20261027070131/https://www.trulia.com/for_rent/Oakland,CA/"
+  },
+  {
+   "id": "CnhW5H",
+   "from": {
+    "2": 2381
+   },
+   "url": "https://web.archive.org/web/20261027070131/https://www.trulia.com/for_rent/Oakland,CA/"
+  },
+  {
+   "id": "CnjQsJ",
+   "from": {
+    "0": 1522
+   },
+   "url": "https://web.archive.org/web/20261027070131/https://www.trulia.com/for_rent/Oakland,CA/"
+  },
+  {
+   "id": "Cp3GJd",
+   "from": {
+    "0": 2586
+   },
+   "url": "https://web.archive.org/web/20261027070131/https://www.trulia.com/for_rent/Oakland,CA/"
+  },
+  {
+   "id": "CrVgbg",
+   "from": {
+    "1": 2470
+   },
+   "url": "https://web.archive.org/web/20261027070131/https://www.trulia.com/for_rent/Oakland,CA/"
+  }
+ ]
+}

@@ -1,0 +1,17 @@
+{
+ "date": "2026-11-24",
+ "source": "wayback",
+ "site": "rentcafe",
+ "captured": "2026-11-24T06:27:11Z",
+ "url": "https://web.archive.org/web/20261124062711/https://www.rentcafe.com/apartments/ca/oakland/eleven-fifty-clay-street/default.aspx",
+ "note": "Lowest asking rent per size from an Internet Archive capture of the building's RentCafe page, which listed 12 available apartments. RentCafe shows base rent; our Zillow rows for this building carry no added fees, and the apartments that appear in both sources are priced within a few percent of each other. Sizes shown as 'Ask for pricing' are left out.",
+ "buildings": [
+  {
+   "id": "CkBT5f",
+   "from": {
+    "0": 2328,
+    "1": 2695
+   }
+  }
+ ]
+}

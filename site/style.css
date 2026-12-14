@@ -201,3 +201,4 @@ tr.link{cursor:pointer}tr.link:hover{background:var(--wash)}
   .stats{grid-template-columns:repeat(2,1fr);gap:14px 0}
   .stat:nth-child(odd){padding-left:0;border-left:0}
 }
+.chart + .scroll{margin-top:18px}

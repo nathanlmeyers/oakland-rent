@@ -4,7 +4,7 @@
   const $ = (s, el) => (el || document).querySelector(s);
   const app = $("#app");
   let DB = null;
-  const state = { size: "all", range: "all", tab: "all", beds: "any", max: "", nb: "all", area: "core", shown: 40, bsize: "all", bsort: "price", open: {} };
+  const state = { size: "all", range: "all", tab: "all", beds: "any", max: "", nb: "all", area: "core", shown: 40, bsize: "all", bsort: "price", fsize: "", open: {} };
 
   const fmt = n => n == null ? "—" : "$" + Math.round(n).toLocaleString();
   const day = d => { const [y, m, dd] = d.split("-").map(Number); return new Date(y, m - 1, dd); };
@@ -202,7 +202,12 @@
     const floorRows = (b.floor || []).map((f, i) => `<tr><td>${fmtDateY(f[0])}</td>${fSizes.map(([k]) => {
       const v = f[1][k], prev = b.floor.slice(0, i).reverse().map(g => g[1][k]).find(x => x != null);
       return `<td class="r">${v == null ? `<span class="faint">—</span>` : `<span class="${prev != null && v < prev ? "d down" : ""}">${fmt(v)}</span>`}</td>`;
-    }).join("")}<td class="muted">${f[2] === "wayback" && arch[f[0]] ? `<a href="${esc(arch[f[0]].url)}" target="_blank" rel="noopener">wayback machine ↗</a>` : "weekly snapshot"}</td></tr>`);
+    }).join("")}<td class="muted">${f[2] === "wayback" && arch[f[0]] ? `<a href="${esc(f[3] || arch[f[0]].url)}" target="_blank" rel="noopener">wayback · ${esc(arch[f[0]].site || "zillow")} ↗</a>` : "weekly snapshot"}</td></tr>`);
+    // Chart of the lowest asking rent for one size: the size with the most dates unless one was picked.
+    const fCount = k => (b.floor || []).filter(f => f[1][k] != null).length;
+    if (!fSizes.some(([k]) => k === state.fsize)) state.fsize = (fSizes.slice().sort((x, y) => fCount(y[0]) - fCount(x[0]))[0] || [""])[0];
+    const fPts = (b.floor || []).filter(f => f[1][state.fsize] != null).map(f => [f[0], f[1][state.fsize]]);
+    const fSites = [...new Set((b.floor || []).filter(f => f[2] === "wayback" && arch[f[0]]).map(f => arch[f[0]].site || "zillow"))];
     const nbc = ["0", "1", "2"].map(s => { const a = b.med[s], n = b.nb_med[s]; if (a == null || n == null || (b.sizes[s] || 0) < 1) return null; return `<li><span class="k">${plural(s)}</span><span class="lead"></span><span class="v"><b>${fmt(a)}</b> here · ${fmt(n)} in ${esc(b.nb)} · ${delta(a - n)}</span></li>`; }).filter(Boolean);
     app.innerHTML = `<a class="crumb" href="#/">← index</a>
     <div class="two"><div>
@@ -218,11 +223,13 @@
       ${units.length ? `<div class="scroll"><table><thead><tr><th>Unit</th><th>Size</th><th class="opt">History</th><th class="r">Asking</th><th class="r">Vs. original</th><th class="r opt">Lowest</th></tr></thead><tbody>
       ${units.map(([k, u]) => { const d = u.now - u.orig; return `<tr class="link" data-href="${unitHref(k)}"><td><b>${u.n ? "#" + esc(u.n) : "—"}</b></td><td class="wrap">${[sizeName(u.beds), u.sqft ? u.sqft.toLocaleString() + " sq ft" : null].filter(Boolean).join(" · ")}${u.offers && u.offers.length ? ` <span class="tag muted" title="${esc(u.offers[0])}">${esc(shortOffer(u.offers[0]))}</span>` : ""}</td><td class="opt">${spark(u.h)}</td><td class="r"><b>${fmt(u.now)}</b></td><td class="r">${u.h.length < 2 ? `<span class="faint">new</span>` : delta(d)}</td><td class="r opt">${fmt(u.low)}</td></tr>`; }).join("")}</tbody></table></div>` : `<div class="empty">no apartments listed right now.</div>`}
     </section>
-    ${floorRows.length > 1 ? `<section><h2>Lowest asking by size</h2><div class="scroll"><table><thead><tr><th>Date</th>${fSizes.map(([, l]) => `<th class="r">${l}</th>`).join("")}<th>Source</th></tr></thead><tbody>${floorRows.join("")}</tbody></table></div>
-      <p class="note">The cheapest apartment of each size listed on that date; red where it is lower than the date before.${b.floor.some(f => f[2] === "wayback") ? " Rows marked wayback machine come from an Internet Archive copy of a Zillow search page, not from our own snapshot." : ""}</p></section>` : ""}
+    ${floorRows.length > 1 ? `<section><h2>Lowest asking by size</h2>
+      ${fPts.length > 2 ? `<div class="row between">${seg("fsize", fSizes.map(([k, l]) => [k, `${l} ${fCount(k)}`]), state.fsize)}</div>${lineChart(fPts, { label: `lowest asking, ${SIZES.find(x => x[0] === state.fsize)[1]}` })}` : ""}
+      <div class="scroll"><table><thead><tr><th>Date</th>${fSizes.map(([, l]) => `<th class="r">${l}</th>`).join("")}<th>Source</th></tr></thead><tbody>${floorRows.join("")}</tbody></table></div>
+      <p class="note">The cheapest apartment of each size listed on that date; red where it is lower than the date before.${fSites.length ? ` Rows marked wayback come from Internet Archive copies of ${fSites.map(x => x === "rentcafe" ? "the building's RentCafe page" : `${x[0].toUpperCase() + x.slice(1)} search pages`).join(" and ")}, not from our own snapshots${fSites.includes("trulia") ? "; a Trulia row has only the smallest size on the listing card" : ""}.` : ""}</p></section>` : ""}
     ${nbc.length ? `<section><h2>Compared with ${esc(b.nb)}</h2><ul class="ledger">${nbc.join("")}</ul></section>` : ""}
     ${rented.length ? `<section><h2>Recently rented (${rented.length})</h2><ul class="ledger">${rented.map(([k, u]) => `<li><a href="${unitHref(k)}"><b>${u.n ? "#" + esc(u.n) : "unit"}</b> <span class="meta">${sizeName(u.beds)}</span></a><span class="lead"></span><span class="v">${fmt(u.h[u.h.length - 1][1])} <span class="faint">· last seen ${fmtDate(u.last)}</span></span></li>`).join("")}</ul></section>` : ""}`;
-    app.querySelectorAll("[data-seg] button").forEach(btn => btn.onclick = () => { state.bsize = btn.dataset.v; building(slug); });
+    app.querySelectorAll("[data-seg] button").forEach(btn => btn.onclick = () => { state[btn.closest("[data-seg]").dataset.seg] = btn.dataset.v; building(slug); });
     $("select[data-f=bsort]", app).onchange = e => { state.bsort = e.target.value; building(slug); };
     app.querySelectorAll("tr.link").forEach(tr => tr.onclick = () => location.hash = tr.dataset.href);
     drawMap(b);
