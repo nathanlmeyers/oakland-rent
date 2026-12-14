@@ -95,10 +95,15 @@
     const m = DB.meta, B = bmap();
     // Trend chart area: the Downtown Oakland core by default, or any single neighborhood.
     const CORE = "Downtown Oakland";
-    if (state.area !== "core" && !DB.series_nb[state.area]) state.area = "core";
-    const areaName = state.area === "core" ? CORE : state.area;
+    const ALL = "Everything";
+    if (state.area !== "core" && state.area !== "everything" && !DB.series_nb[state.area]) state.area = "core";
+    const areaName = state.area === "core" ? CORE : state.area === "everything" ? "everything tracked" : state.area;
     const nbSeries = (n, size) => Object.entries(DB.series_nb[n] || {}).map(([d, v]) => [d, v[size]]);
-    const series = state.area === "core" ? Object.entries(DB.series).map(([d, v]) => [d, v[state.size]]) : nbSeries(state.area, state.size);
+    const whole = state.area === "core" ? DB.series : state.area === "everything" ? DB.series_all : null;
+    const series = whole ? Object.entries(whole).map(([d, v]) => [d, v[state.size]]) : nbSeries(state.area, state.size);
+    // Neighborhoods that joined after tracking began make the "Everything" line shift when they arrive.
+    const joined = m.neighborhoods.map(n => [n, Object.keys(DB.series_nb[n] || {})[0]]).filter(x => x[1] && x[1] > m.first);
+    const joinNote = state.area === "everything" && joined.length ? ` ${joined.map(x => esc(x[0])).join(" and ")} joined on ${fmtDateY(joined[0][1])}, so earlier points cover fewer neighborhoods.` : "";
     const cut = state.range === "all" ? 0 : day(m.last).getTime() - { "1m": 31, "3m": 92, "6m": 183 }[state.range] * 864e5;
     const shown = series.filter(p => day(p[0]).getTime() >= cut);
     const real = shown.filter(p => p[1] != null), first = real[0], last = real[real.length - 1];
@@ -125,11 +130,11 @@
     <p class="status">snapshot ${m.last} · ${m.units_now.toLocaleString()} units · ${m.buildings_now} buildings · ${m.neighborhoods.length} neighborhoods · weekly since ${m.first}</p>
 
     <section class="hero">
-      <div class="label">Median asking rent / <select data-f="area" aria-label="Area for the trend chart"><option value="core">${CORE}</option>${m.neighborhoods.map(n => `<option ${state.area === n ? "selected" : ""}>${n}</option>`).join("")}</select></div>
+      <div class="label">Median asking rent / <select data-f="area" aria-label="Area for the trend chart"><option value="core">${CORE}</option><option value="everything" ${state.area === "everything" ? "selected" : ""}>${ALL}</option>${m.neighborhoods.map(n => `<option ${state.area === n ? "selected" : ""}>${n}</option>`).join("")}</select></div>
       <div class="hero-row"><div class="hero-num">${fmt(last && last[1])}</div>${d != null ? `<div class="hero-delta">${delta(d)}<span class="muted">${d < 0 ? "−" : d > 0 ? "+" : ""}${Math.abs(pct).toFixed(1)}% since ${fmtDateY(first[0])}</span></div>` : ""}</div>
       <div class="row between">${seg("size", SIZES.slice(0, 4), state.size)}${seg("range", [["1m", "1m"], ["3m", "3m"], ["6m", "6m"], ["all", "all"]], state.range)}</div>
       ${lineChart(shown, { label: `median, ${sizeLabel}` })}
-      <p class="note">${real.length < 2 ? (first ? `Only one snapshot of ${esc(areaName)} so far (${fmtDateY(first[0])}). The line fills in as weeks accumulate.` : `No ${sizeLabel} listings in ${esc(areaName)} in this period.`) : `Median asking rent, ${sizeLabel}, ${esc(areaName)}: ${fmt(first[1])} on ${fmtDateY(first[0])} → ${fmt(last[1])} on ${fmtDateY(last[0])}.`}</p>
+      <p class="note">${real.length < 2 ? (first ? `Only one snapshot of ${esc(areaName)} so far (${fmtDateY(first[0])}). The line fills in as weeks accumulate.` : `No ${sizeLabel} listings in ${esc(areaName)} in this period.`) : `Median asking rent, ${sizeLabel}, ${esc(areaName)}: ${fmt(first[1])} on ${fmtDateY(first[0])} → ${fmt(last[1])} on ${fmtDateY(last[0])}.`}${joinNote}</p>
     </section>
 
     <section>
@@ -204,13 +209,69 @@
     app.querySelectorAll("tr.link").forEach(tr => tr.onclick = () => location.hash = tr.dataset.href);
     drawMap(b);
   }
+  // OpenStreetMap's own tiles (no key needed); CSS turns them greyscale.
+  const tiles = map => L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(map);
   function drawMap(b) {
     if (!window.L || b.lat == null) { const m = $("#map"); if (m) m.remove(); return; }
     const map = L.map("map", { scrollWheelZoom: false, attributionControl: true }).setView([b.lat, b.lng], 15);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap contributors", maxZoom: 19 }).addTo(map);
+    tiles(map);
     // This building is a solid black dot; the others are hollow rings.
     DB.buildings.filter(o => o.lat != null && o.units_now && o.id !== b.id).forEach(o => L.circleMarker([o.lat, o.lng], { radius: 4, color: "#000", weight: 1.5, fillColor: "#fff", fillOpacity: 1 }).addTo(map).bindTooltip(o.name).on("click", () => { location.hash = "#/b/" + o.slug; }));
     L.circleMarker([b.lat, b.lng], { radius: 8, color: "#fff", weight: 2, fillColor: "#000", fillOpacity: 1 }).addTo(map).bindTooltip(b.name);
+  }
+
+  /* ---------- map mode ---------- */
+  const fmtK = n => n == null ? "" : n >= 1000 ? "$" + (n / 1000).toFixed(1).replace(/\.0$/, "") + "k" : "$" + n;
+  // Direction of a building's asking rents: net like-for-like change over the last 30 days.
+  const trend = b => b.net30 < 0 ? "down" : b.net30 > 0 ? "up" : "flat";
+  function mapView() {
+    const m = DB.meta;
+    const listed = DB.buildings.filter(b => b.lat != null && b.units_now).sort((a, c) => c.units_now - a.units_now);
+    const idle = DB.buildings.filter(b => b.lat != null && !b.units_now);
+    const nDown = listed.filter(b => trend(b) === "down").length;
+    app.innerHTML = `
+    <p class="status">snapshot ${m.last} · ${listed.length} buildings with listings · ${idle.length} with none right now · ${m.neighborhoods.length} neighborhoods</p>
+    <section class="hero">
+      <div class="row between"><div class="label">Map / every building tracked</div>
+      <div class="legend"><span><i class="key down"></i>rents falling ${nDown}</span><span><i class="key"></i>flat or rising ${listed.length - nDown}</span><span><i class="key idle"></i>none listed ${idle.length}</span><span><i class="key box"></i>tracked area</span></div></div>
+      <div id="bigmap" class="map big">${window.L ? "" : `<p class="empty" style="padding:28px">the map library did not load.</p>`}</div>
+      <p class="note">Each label is the lowest asking rent in that building. Red means asking rents there fell, net, over the last 30 days among apartments still listed; black means they held or rose. Where labels would overlap, a building shows as a square until you zoom in. Select one to open it.</p>
+    </section>`;
+    if (!window.L) return;
+
+    const map = L.map("bigmap", { zoomSnap: 0.5 });
+    tiles(map);
+    // Tracked-area boxes, with each neighborhood named once at its top-left corner.
+    const named = new Set(), all = L.latLngBounds([]), names = [];
+    m.areas.forEach(a => {
+      const [w, s, e, n] = a.box, bounds = [[s, w], [n, e]];
+      all.extend(bounds);
+      L.rectangle(bounds, { color: "#000", weight: 1, dashArray: "4 4", fill: false, interactive: false }).addTo(map);
+      if (!named.has(a.name)) { named.add(a.name); names.push({ ll: L.latLng(n, w), w: a.name.length * 7.3 + 10 }); L.marker([n, w], { interactive: false, keyboard: false, zIndexOffset: -2000, icon: L.divIcon({ className: "", iconSize: [0, 0], html: `<span class="nbl">${esc(a.name)}</span>` }) }).addTo(map); }
+    });
+    map.fitBounds(all, { padding: [12, 12] });
+
+    idle.forEach(b => L.marker([b.lat, b.lng], { zIndexOffset: -1000, keyboard: false, icon: L.divIcon({ className: "", iconSize: [0, 0], html: `<span class="pin idle"></span>` }) })
+      .addTo(map).bindTooltip(`${esc(b.name)} · none listed`, { direction: "top", offset: [0, -6] }).on("click", () => { location.hash = "#/b/" + b.slug; }));
+    const pins = listed.map((b, i) => {
+      const t = trend(b), text = `${t === "down" ? "▼ " : t === "up" ? "▲ " : ""}${fmtK(b.min_price)}`;
+      const tip = `<b>${esc(b.name)}</b> · ${b.units_now} listed from ${fmt(b.min_price)}${b.net30 ? ` · ${b.net30 < 0 ? "▼" : "▲"} ${fmt(Math.abs(b.net30))} net, 30 days` : ""}`;
+      const mk = L.marker([b.lat, b.lng], { zIndexOffset: 1000 - i, riseOnHover: true, title: "", alt: `${b.name}, from ${fmt(b.min_price)}, rents ${t === "down" ? "falling" : t === "up" ? "rising" : "flat"}`,
+        icon: L.divIcon({ className: "", iconSize: [0, 0], html: `<span class="pin ${t}">${text}</span>` }) })
+        .addTo(map).bindTooltip(tip, { direction: "top", offset: [0, -12] }).on("click", () => { location.hash = "#/b/" + b.slug; });
+      return { mk, ll: L.latLng(b.lat, b.lng), w: text.length * 6.7 + 10 };
+    });
+    // Greedy declutter, biggest buildings first: a label that would overlap an earlier one shrinks to a square.
+    const declutter = () => {
+      const placed = names.map(q => { const pt = map.latLngToLayerPoint(q.ll); return [pt.x + 2, pt.y + 2, pt.x + 6 + q.w, pt.y + 20]; }), hits = r => placed.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]);
+      pins.forEach(p => {
+        const pt = map.latLngToLayerPoint(p.ll), el = p.mk.getElement() && p.mk.getElement().firstChild; if (!el) return;
+        const r = [pt.x - p.w / 2, pt.y - 9, pt.x + p.w / 2, pt.y + 9], min = hits(r);
+        el.classList.toggle("min", min);
+        placed.push(min ? [pt.x - 5, pt.y - 5, pt.x + 5, pt.y + 5] : r);
+      });
+    };
+    map.on("zoomend", declutter); declutter();
   }
 
   /* ---------- unit ---------- */
@@ -240,6 +301,8 @@
     const h = location.hash.replace(/^#\/?/, "");
     window.scrollTo(0, 0);
     if (h.startsWith("b/")) return building(decodeURIComponent(h.slice(2)));
+    document.querySelectorAll("[data-nav]").forEach(a => a.classList.toggle("on", a.dataset.nav === (h === "map" ? "map" : "index")));
+    if (h === "map") return mapView();
     if (h.startsWith("u/")) return unit(decodeURIComponent(h.slice(2)));
     state.area = h.startsWith("a/") ? decodeURIComponent(h.slice(2)) : "core";
     home();

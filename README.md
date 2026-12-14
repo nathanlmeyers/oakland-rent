@@ -5,8 +5,8 @@ the west side of Lake Merritt, and Jack London, plus West Oakland and the MacArt
 to just past 40th St) — snapshotted **once a week** and published as a static dashboard. Think [transparentrent.com](https://www.transparentrent.com/) for Oakland, at a
 weekly cadence.
 
-What it shows: median asking rent over time (by size, for the downtown core or any one
-neighborhood), 30-day counts of price cuts / increases /
+What it shows: median asking rent over time (by size, for the downtown core, everything tracked,
+or any one neighborhood), a map of every tracked building labelled red where rents are falling, 30-day counts of price cuts / increases /
 rentals, a dated feed of every price change with "lowest price yet" flags, medians by
 neighborhood, and a page per building and per unit with full price history.
 

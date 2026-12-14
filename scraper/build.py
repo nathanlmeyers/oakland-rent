@@ -9,7 +9,7 @@ from datetime import date, timedelta
 
 from . import BUILDINGS_FILE, SITE_DATA, SNAPSHOT_DIR
 from .events import diff_events, load_snapshots
-from .geo import CORE_NEIGHBORHOODS, NEIGHBORHOOD_ORDER
+from .geo import CORE_NEIGHBORHOODS, NEIGHBORHOOD_ORDER, NEIGHBORHOODS
 
 log = logging.getLogger("build")
 SIZES = ["all", "0", "1", "2", "3"]  # 3 = 3+ beds
@@ -79,6 +79,8 @@ def build() -> dict:
     # Headline series: core neighborhoods only, so the trend is not shifted by areas added later.
     series = {d: medians_by_size([r for r in rows.values() if r.get("neighborhood") in CORE_NEIGHBORHOODS])
               for d, rows in snapshots}
+    # "Everything" series: every tracked unit. It shifts when a neighborhood is added.
+    series_all = {d: medians_by_size(rows.values()) for d, rows in snapshots}
     series_nb: dict[str, dict[str, dict]] = {}
     for d, rows in snapshots:
         by_nb: dict[str, list] = defaultdict(list)
@@ -129,6 +131,8 @@ def build() -> dict:
             "units_now": len(now_rows), "min_price": min((r["price"] for r in now_rows), default=None),
             "stats30": {k: sum(1 for e in b_events if e["kind"] == k) for k in ("cut", "increase", "rented", "new")},
             "med": med_now, "med_prev": med_prev, "nb_med": nb_med,
+            # Net like-for-like price change over the last 30 days, among apartments still listed.
+            "net30": sum(e["delta"] for e in b_events if e["kind"] in ("cut", "increase") and units[e["unit_key"]]["active"]),
             "units": b_units, "rented": [k for k in b_units if not units[k]["active"]][:10],
             "sizes": Counter(size_of(r.get("beds")) for r in now_rows),
         })
@@ -138,8 +142,10 @@ def build() -> dict:
     db = {
         "meta": {"area": "Downtown Oakland", "first": dates[0], "last": last_date, "dates": dates,
                  "units_now": len(last_rows), "buildings_now": len(by_building_now), "cadence": "weekly",
-                 "neighborhoods": [n for n in NEIGHBORHOOD_ORDER if n in nb_now]},
-        "series": series, "series_nb": series_nb, "counts": counts_series,
+                 "neighborhoods": [n for n in NEIGHBORHOOD_ORDER if n in nb_now],
+                 # Tracked-area boxes for the map: [west, south, east, north].
+                 "areas": [{"name": n, "box": [w, s_, e, n_]} for n, w, s_, e, n_ in NEIGHBORHOODS]},
+        "series": series, "series_all": series_all, "series_nb": series_nb, "counts": counts_series,
         "stats30": {k: stats30.get(k, 0) for k in ("cut", "increase", "rented", "new", "relisted")},
         "highlights": highlights, "nb_now": nb_now, "nb_counts": nb_now_counts,
         "events": events, "buildings": buildings, "units": units,

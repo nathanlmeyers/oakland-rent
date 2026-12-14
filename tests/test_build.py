@@ -35,6 +35,10 @@ def test_build_two_snapshots(tmp_path, monkeypatch):
     b1 = next(b for b in db["buildings"] if b["id"] == "B1")
     assert b1["units_now"] == 1 and b1["rented"] == ["B1:2"] and b1["med_prev"]["1"] == 3000 and b1["med"]["1"] == 2800
     assert db["nb_now"]["Uptown"]["0"] == 2500
+    assert b1["net30"] == -200                                   # B1:1 fell 3000 -> 2800; the rented unit is ignored
+    assert next(b for b in db["buildings"] if b["id"] == "B2")["net30"] == 100
+    assert {a["name"] for a in db["meta"]["areas"]} >= {"Downtown", "West Oakland", "MacArthur"}
+    assert all(len(a["box"]) == 4 and a["box"][0] < a["box"][2] and a["box"][1] < a["box"][3] for a in db["meta"]["areas"])
     assert json.loads(out.read_text())["meta"]["last"] == "2026-10-22"
 
 
@@ -52,6 +56,8 @@ def test_headline_series_ignores_areas_outside_the_core(tmp_path, monkeypatch):
     monkeypatch.setattr(build_mod, "SITE_DATA", tmp_path / "db.json")
     db = build_mod.build()
     assert db["series"]["2026-12-14"]["all"] == 3000            # not dragged down by the added area
+    assert db["series_all"]["2026-12-14"]["all"] == 1200        # "Everything" does include it
+    assert db["series_all"]["2026-12-10"]["all"] == 3000
     assert db["nb_now"]["West Oakland"]["1"] == 1100 and db["meta"]["units_now"] == 3
     assert "West Oakland" in db["meta"]["neighborhoods"]
     assert db["stats30"]["new"] == 0                            # the added area's units are a baseline

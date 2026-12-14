@@ -22,7 +22,11 @@ b{font-weight:700}
 .brand i{display:inline-block;width:.58em;height:1.05em;margin-left:3px;background:var(--ink);vertical-align:-2px;animation:blink 1s steps(1) 4}
 @keyframes blink{50%{opacity:0}}
 @media(prefers-reduced-motion:reduce){.brand i{animation:none}}
-.top nav{font-size:12px;color:var(--mid)}
+.top nav{display:flex;gap:16px;font-size:12px;color:var(--mid)}
+.top nav a[data-nav]::before{content:"["}.top nav a[data-nav]::after{content:"]"}
+.top nav a[data-nav]::before,.top nav a[data-nav]::after{visibility:hidden}
+.top nav a.on{color:var(--ink);font-weight:700}
+.top nav a.on::before,.top nav a.on::after{visibility:visible;font-weight:400}
 main{max-width:var(--max);margin:0 auto;padding:0 24px 72px}
 .foot{max-width:var(--max);margin:0 auto;padding:16px 24px 48px;border-top:1px solid var(--hair);color:var(--faint);font-size:11px}
 .foot a{text-decoration:underline;text-underline-offset:3px}
@@ -147,6 +151,22 @@ tr.link{cursor:pointer}tr.link:hover{background:var(--wash)}
 .leaflet-tooltip::before{display:none}
 .leaflet-bar,.leaflet-bar a{border-radius:0!important;box-shadow:none}
 .leaflet-bar{border:1px solid var(--ink)!important}
+
+/* ---------- map mode ---------- */
+.map.big{height:min(76vh,800px);min-height:460px;margin-top:14px}
+.map.big .leaflet-tile-pane{filter:grayscale(1) contrast(.85) brightness(1.12);opacity:.75}
+.legend{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:12px;color:var(--mid)}
+.legend span{white-space:nowrap}
+.key{display:inline-block;width:9px;height:9px;margin-right:7px;background:var(--ink);vertical-align:-1px}
+.key.down{background:var(--red)}
+.key.idle{background:var(--bg);border:1px solid var(--faint)}
+.key.box{width:14px;background:none;border:1px dashed var(--ink)}
+.pin{position:absolute;transform:translate(-50%,-50%);padding:0 5px;background:var(--ink);color:var(--bg);font:500 11px/16px var(--mono);white-space:nowrap;cursor:pointer;box-shadow:0 0 0 1px var(--bg)}
+.pin.down{background:var(--red)}
+.pin.min{width:8px;height:8px;padding:0;overflow:hidden;color:transparent;font-size:0}
+.pin.idle{width:7px;height:7px;padding:0;background:var(--bg);border:1px solid var(--faint);box-shadow:none}
+.pin:hover{box-shadow:0 0 0 2px var(--bg),0 0 0 3px var(--ink)}
+.nbl{position:absolute;left:4px;top:4px;padding:2px 4px;background:var(--bg);font:500 10px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;white-space:nowrap;color:var(--ink)}
 
 @media(max-width:720px){
   main{padding:0 16px 56px}.top>div{padding:18px 16px 12px}.foot{padding:16px 16px 40px}
