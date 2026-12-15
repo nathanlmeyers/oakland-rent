@@ -13,6 +13,7 @@ from datetime import date
 from . import BUILDINGS_FILE, SNAPSHOT_DIR
 from .firecrawl import FirecrawlError, fetch_html
 from .geo import SEARCH_BBOXES, assign_neighborhood
+from .identity import UnitIndex
 from .zillow import Building, Card, Unit, parse_building, parse_search, search_url
 
 log = logging.getLogger("snapshot")
@@ -48,12 +49,12 @@ def discover(use_cache: bool) -> list[Card]:
             page_cards, total = parse_search(html)
             log.info("search box %d page %d/%d: %d cards", i, page, total, len(page_cards))
             if not page_cards:
-                break
+                raise ValueError(f"empty search box {i} page {page}/{total}")
             for c in page_cards:
                 cards.setdefault(c.detail_url, c)
             page += 1
         if total > MAX_PAGES:
-            log.warning("search box %d has %d pages; only the first %d were read", i, total, MAX_PAGES)
+            raise ValueError(f"search box {i} has {total} pages, above limit {MAX_PAGES}")
     return list(cards.values())
 
 
@@ -121,18 +122,25 @@ def run(use_cache: bool = False, today: str | None = None, min_units: int = 50) 
             log.warning("building %s not fetched: %s", card.detail_url, e)
             return None
         try:
-            return parse_building(html, card.detail_url)
+            building = parse_building(html, card.detail_url)
+            if building.building_id != card.building_id:
+                raise ValueError(f"expected {card.building_id}, got {building.building_id}")
+            return building
         except Exception as e:  # noqa: BLE001
             log.warning("building %s unusable: %s", card.detail_url, e)
             return False
 
-    fetched, unfetched = fetch_buildings(list(building_cards.values()), fetch)
-    # A building we could not fetch would look like every unit in it was rented. If it had units last
-    # time, write nothing: a missed week is better than a week of false events.
+    fetched, _ = fetch_buildings(list(building_cards.values()), fetch)
+    # Both transport and parser failures must block false departures. Protect a
+    # same-day snapshot too, in case a scheduled run is retried.
     had_units = previous_building_ids(today)
-    holes = sorted(c.name or c.detail_url for c in unfetched if c.building_id in had_units)
+    existing = SNAPSHOT_DIR / f"{today}.jsonl"
+    if existing.exists():
+        had_units.update(json.loads(line)["building_id"] for line in existing.read_text().splitlines() if line.strip())
+    holes = sorted(c.name or c.detail_url for c in building_cards.values()
+                   if c.building_id in had_units and c.detail_url not in fetched)
     if holes:
-        log.error("%d buildings with listings last time could not be fetched; refusing to write snapshot: %s",
+        log.error("%d previously listed buildings unavailable; refusing to write snapshot: %s",
                   len(holes), ", ".join(holes[:10]))
         return 1
 
@@ -172,6 +180,7 @@ def run(use_cache: bool = False, today: str | None = None, min_units: int = 50) 
             b["slug"] = f"{s}-{b['id'].lower()}"
         seen[b["slug"]] = b["id"]
 
+    rows = list(UnitIndex().reconcile(today, rows).values())
     if len(rows) < min_units:
         log.error("only %d units scraped; refusing to write snapshot", len(rows))
         return 1

@@ -9,17 +9,17 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
+from .identity import UnitIndex
 
-def load_snapshots(snapshot_dir: Path) -> list[tuple[str, dict[str, dict]]]:
+
+def load_snapshots(snapshot_dir: Path, *, index: UnitIndex | None = None) -> list[tuple[str, dict[str, dict]]]:
     """Return [(date, {unit_key: row})] sorted by date."""
+    index = index or UnitIndex()
     out = []
     for f in sorted(snapshot_dir.glob("*.jsonl")):
-        rows: dict[str, dict] = {}
-        for line in f.read_text().splitlines():
-            if line.strip():
-                r = json.loads(line)
-                rows[r["unit_key"]] = r
-        out.append((f.stem, rows))
+        with f.open() as lines:
+            rows = (json.loads(line) for line in lines if line.strip())
+            out.append((f.stem, index.reconcile(f.stem, rows)))
     return out
 
 

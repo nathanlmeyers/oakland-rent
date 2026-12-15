@@ -30,7 +30,7 @@ neighborhood, and a page per building and per unit with full price history.
 ```bash
 pip install -r requirements.txt
 firecrawl env            # or: echo FIRECRAWL_API_KEY=... > .env
-python -m scraper all    # scrape (~160 Firecrawl credits) + build
+python -m scraper all    # scrape (~170 Firecrawl credits) + build
 python -m scraper build  # rebuild db.json from existing snapshots only
 python -m pytest -q
 cd site && python -m http.server 8000   # open http://localhost:8000
@@ -47,14 +47,18 @@ parser without spending credits.
 
 ## Notes
 
-- Credit budget: ~7 search pages + ~90 building pages per run, well inside Firecrawl's free
-  1,000/month at weekly cadence. Daily would need a paid tier; change the cron in `weekly.yml`.
+- A recent run requested 9 search pages and 159 building pages. Retries may cost extra.
+- A failed fetch is retried. If a building listed in the previous snapshot or an earlier run
+  that day cannot be fetched or parsed, the scraper stops before writing any data.
+- The builder reconciles feed IDs using building, unit number, beds, baths and square footage.
+  It counts duplicate offers once and logs conflicting attributes. A changed number, bedroom
+  count or bathroom count starts a separate history. A square-footage correction alone keeps
+  the history for a numbered unit. The original snapshots remain available for auditing.
+- Initial observations stay in unit histories and are excluded from the change feed. Weekly
+  building comparisons require a snapshot exactly seven days earlier.
 - The headline median covers the seven core neighborhoods only (`CORE_NEIGHBORHOODS` in `geo.py`).
   West Oakland and MacArthur were added on 2026-12-14 and show up in the neighborhood medians,
   filters, change feed and building list; their first snapshot is a baseline, not "new listings".
-- A building page that cannot be fetched is retried after a pause. If a building that had listings last
-  week still cannot be fetched, the run fails and writes nothing, because the gap would otherwise show
-  up as every unit in it being rented.
 - `data/archive/` holds sparse price points from Internet Archive captures: a Zillow search page
   (2026-11-04), Trulia search pages (2026-10-17, 10-27, 11-09, 11-11, 11-18, 11-19; Trulia shows
   the same Zillow listings) and one building's RentCafe page (2026-11-24). They appear in each

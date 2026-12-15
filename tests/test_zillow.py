@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from scraper.zillow import building_id_from_url, parse_building, parse_search, search_url
 
 FIX = Path(__file__).parent / "fixtures"
@@ -43,3 +45,28 @@ def test_helpers():
     assert building_id_from_url("https://www.zillow.com/homedetails/123-Main-St/456_zpid/") is None
     url = search_url({"west": -122.28, "south": 37.79, "east": -122.25, "north": 37.82}, page=3)
     assert "currentPage%22%3A3" in url and url.startswith("https://www.zillow.com/oakland-ca/rentals/")
+
+
+def test_short_building_urls_and_missing_floor_plans():
+    url = "https://www.zillow.com/b/the-landing-at-jack-london-square-apartments-oakland-ca-5XjDCj/"
+    assert building_id_from_url(url) == "5XjDCj"
+    assert building_id_from_url("/b/building/37.81263,-122.27845_ll/") is None
+    with pytest.raises(ValueError, match="floorPlans"):
+        parse_building('<script id="__NEXT_DATA__">{"building":{"buildingName":"Landing"}}</script>', url)
+    with pytest.raises(ValueError, match="floorPlans"):
+        parse_building('<script id="__NEXT_DATA__">{"building":{"buildingType":"FOR_RENT","floorPlans":null}}</script>', url)
+
+
+def test_conflicting_offers_with_same_feed_id_fail_closed():
+    html = """<script id="__NEXT_DATA__">{"building":{"floorPlans":[{"units":[
+        {"feedModelId":"id","unitNumber":"102","price":3000},
+        {"feedModelId":"id","unitNumber":"403","price":2000}]}]}}</script>"""
+    with pytest.raises(ValueError, match="conflicting offers"):
+        parse_building(html, "/apartments/oakland-ca/test/B/")
+
+
+@pytest.mark.parametrize("unit", ['{"unitNumber":"101"}', '{"price":3000}'])
+def test_incomplete_feed_is_not_a_confirmed_departure(unit):
+    html = '<script id="__NEXT_DATA__">{"building":{"floorPlans":[{"units":[' + unit + ']}]}}</script>'
+    with pytest.raises(ValueError, match="missing"):
+        parse_building(html, "/apartments/oakland-ca/test/B/")
