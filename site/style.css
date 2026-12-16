@@ -77,6 +77,19 @@ select{font:inherit;letter-spacing:inherit;text-transform:inherit;color:var(--in
 
 /* ---------- hero + chart ---------- */
 .hero{margin-top:34px}
+.overview{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:36px;align-items:start}
+.trend:only-child{grid-column:1/-1}
+.trend .tip{z-index:1}
+.overview .row{gap:6px 12px}
+.chart-note summary{cursor:pointer;width:fit-content}
+.chart-note summary:hover{text-decoration:underline}
+.map-preview .map{height:330px;margin:12px 0 8px;isolation:isolate}
+.map-preview .empty{padding:28px 16px}
+.map-preview .legend,.map-preview .btn{font-size:11px}
+@media(max-width:850px){
+  .overview{grid-template-columns:minmax(0,1fr);gap:24px}
+  .map-preview .map{height:260px}
+}
 .hero-row{display:flex;align-items:baseline;gap:8px 22px;flex-wrap:wrap;margin:10px 0 22px}
 .hero-num{font-size:72px;font-weight:500;letter-spacing:-.06em;line-height:.95}
 .hero-delta{font-size:15px}
@@ -177,7 +190,7 @@ tr.link{cursor:pointer}tr.link:hover{background:var(--wash)}
 
 /* ---------- map mode ---------- */
 .map.big{height:min(76vh,800px);min-height:460px;margin-top:14px}
-.map.big .leaflet-tile-pane{filter:grayscale(1) contrast(.85) brightness(1.12);opacity:.75}
+.map.big .leaflet-tile-pane,.map-preview .leaflet-tile-pane{filter:grayscale(1) contrast(.85) brightness(1.12);opacity:.75}
 .legend{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:12px;color:var(--mid)}
 .legend span{white-space:nowrap}
 .key{display:inline-block;width:9px;height:9px;margin-right:7px;background:var(--ink);vertical-align:-1px}
