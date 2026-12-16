@@ -61,7 +61,7 @@
   function lineChart(points, opts) {
     // points: [[dateStr, value], ...]; an estimated point carries a third element [value, low, high, buildings]
     // Drawn at the container's real width so axis labels stay 11px on phones.
-    const W = Math.max(280, Math.min(992, app.clientWidth - 2 * parseFloat(getComputedStyle(app).paddingLeft))), H = W < 600 ? 200 : 250, P = { l: 56, r: 10, t: 12, b: 28 };
+    const W = Math.max(280, opts.width || app.clientWidth - 2 * parseFloat(getComputedStyle(app).paddingLeft)), H = W < 600 ? 200 : 250, P = { l: 56, r: 10, t: 12, b: 28 };
     const pts = points.filter(p => p[1] != null);
     if (pts.length === 0) return `<div class="empty">no data yet</div>`;
     const xs = pts.map(p => day(p[0]).getTime()), ys = pts.map(p => p[1]);
@@ -169,12 +169,22 @@
     app.innerHTML = `
     <p class="status">snapshot ${m.last} · ${m.units_now.toLocaleString()} units · ${m.buildings_now} buildings · ${m.neighborhoods.length} neighborhoods · weekly since ${m.first}</p>
 
-    <section class="hero">
-      <div class="label">Median asking rent / <select data-f="area" aria-label="Area for the trend chart"><option value="core">${CORE}</option><option value="everything" ${state.area === "everything" ? "selected" : ""}>${ALL}</option>${m.neighborhoods.map(n => `<option ${state.area === n ? "selected" : ""}>${n}</option>`).join("")}</select></div>
-      <div class="hero-row"><div class="hero-num">${fmt(last && last[1])}</div>${d != null ? `<div class="hero-delta">${delta(d)}<span class="muted">${d < 0 ? "−" : d > 0 ? "+" : ""}${Math.abs(pct).toFixed(1)}% since ${fmtDateY(first[0])}</span></div>` : ""}</div>
-      <div class="row between">${seg("size", SIZES.slice(0, 4), state.size)}${seg("range", [["1m", "1m"], ["3m", "3m"], ["6m", "6m"], ["all", "all"]], state.range)}</div>
-      ${lineChart(plotted, { label: `median, ${sizeLabel}` })}
-      <p class="note">${real.length < 2 ? (first ? `Only one snapshot of ${esc(areaName)} so far (${fmtDateY(first[0])}). The line fills in as weeks accumulate.` : `No ${sizeLabel} listings in ${esc(areaName)} in this period.`) : `Median asking rent, ${sizeLabel}, ${esc(areaName)}: ${fmt(first[1])} on ${fmtDateY(first[0])} → ${fmt(last[1])} on ${fmtDateY(last[0])}.`}${estNote}${joinNote}</p>
+    <section class="hero overview">
+      <div class="trend">
+        <div class="label">Median asking rent / <select data-f="area" aria-label="Area for the trend chart and map"><option value="core">${CORE}</option><option value="everything" ${state.area === "everything" ? "selected" : ""}>${ALL}</option>${m.neighborhoods.map(n => `<option ${state.area === n ? "selected" : ""}>${n}</option>`).join("")}</select></div>
+        <div class="hero-row"><div class="hero-num">${fmt(last && last[1])}</div>${d != null ? `<div class="hero-delta">${delta(d)}<span class="muted">${d < 0 ? "−" : d > 0 ? "+" : ""}${Math.abs(pct).toFixed(1)}% since ${fmtDateY(first[0])}</span></div>` : ""}</div>
+        <div class="row between">${seg("size", SIZES.slice(0, 4), state.size)}${seg("range", [["1m", "1m"], ["3m", "3m"], ["6m", "6m"], ["all", "all"]], state.range)}</div>
+        <div id="trend-chart"></div>
+        <details class="chart-note note" data-fold="history" ${state.open.history ? "open" : ""}>
+          <summary>Chart details</summary>
+          <p>${real.length < 2 ? (first ? `Only one snapshot of ${esc(areaName)} so far (${fmtDateY(first[0])}). The line fills in as weeks accumulate.` : `No ${sizeLabel} listings in ${esc(areaName)} in this period.`) : `Median asking rent, ${sizeLabel}, ${esc(areaName)}: ${fmt(first[1])} on ${fmtDateY(first[0])} → ${fmt(last[1])} on ${fmtDateY(last[0])}.`}${estNote}${joinNote}</p>
+        </details>
+      </div>
+      <div class="map-preview">
+        <div class="row between"><span class="label">Listed buildings</span><a class="btn" href="#/map">full map</a></div>
+        <div id="home-map" class="map" aria-label="Listed buildings in ${esc(areaName)}, ${sizeLabel}"></div>
+        <div class="legend"><span><i class="key down"></i>building rents down over 30 days</span></div>
+      </div>
     </section>
 
     <section>
@@ -215,6 +225,9 @@
       <p class="note">From is the cheapest apartment listed now. 30-day avg is the average change in asking rent per listed apartment over the last 30 days. Select a column heading to sort.</p>
     </details>`;
 
+    drawHomeMap();
+    const chart = $("#trend-chart");
+    chart.innerHTML = lineChart(plotted, { label: `median, ${sizeLabel}`, width: chart.clientWidth });
     app.querySelectorAll("details[data-fold]").forEach(el => el.addEventListener("toggle", () => { state.open[el.dataset.fold] = el.open; }));
     app.querySelectorAll("[data-seg] button").forEach(btn => btn.onclick = () => { const k = btn.closest("[data-seg]").dataset.seg; state[k] = btn.dataset.v; home(); });
     app.querySelectorAll("select[data-f]").forEach(s => s.onchange = () => {
@@ -288,6 +301,42 @@
   const fmtK = n => n == null ? "" : n >= 1000 ? "$" + (n / 1000).toFixed(1).replace(/\.0$/, "") + "k" : "$" + n;
   // Direction of a building's asking rents: net like-for-like change over the last 30 days.
   const trend = b => b.net30 < 0 ? "down" : b.net30 > 0 ? "up" : "flat";
+  let homeMap;
+  function drawHomeMap() {
+    const slot = $("#home-map");
+    if (!window.L) { slot.parentElement.remove(); return; }
+    // Keep the user's zoom and loaded tiles when sorting tables or filtering the feed.
+    if (homeMap && homeMap.getContainer().dataset.size === state.size) {
+      slot.replaceWith(homeMap.getContainer());
+      homeMap.invalidateSize();
+      return;
+    }
+    homeMap?.remove();
+    homeMap = null;
+    const areas = state.area === "core" ? DB.meta.core_neighborhoods : [state.area];
+    const pins = [];
+    for (const b of DB.buildings) {
+      if (!b.units_now || b.lat == null || b.lng == null) continue;
+      if (state.area !== "everything" && !areas.includes(b.nb)) continue;
+      const units = b.units.map(k => DB.units[k]).filter(u => u.active && (state.size === "all" || sizeKey(u.beds) === state.size));
+      if (!units.length) continue;
+      const price = Math.min(...units.map(u => u.now));
+      const tip = `<b>${esc(b.name)}</b> · ${units.length} listed from ${fmt(price)}`;
+      pins.push(L.circleMarker([b.lat, b.lng], {
+        radius: 4.5, color: "#fff", weight: 1, fillColor: trend(b) === "down" ? "#d8000c" : "#111", fillOpacity: 1
+      }).bindTooltip(tip).on("click", () => { location.hash = "#/b/" + b.slug; }));
+    }
+    if (!pins.length) {
+      slot.innerHTML = '<p class="empty">No matching listings on the map.</p>';
+      return;
+    }
+    slot.dataset.size = state.size;
+    homeMap = L.map(slot, { scrollWheelZoom: false, zoomSnap: 0.25, dragging: !L.Browser.mobile });
+    tiles(homeMap);
+    const group = L.featureGroup(pins).addTo(homeMap);
+    homeMap.fitBounds(group.getBounds(), { padding: [24, 24], maxZoom: 16 });
+  }
+
   function mapView() {
     const m = DB.meta;
     const listed = DB.buildings.filter(b => b.lat != null && b.units_now).sort((a, c) => c.units_now - a.units_now);
@@ -362,6 +411,8 @@
   const notFound = () => { app.innerHTML = `<p class="empty">not found. <a class="btn" href="#/">back to index</a></p>`; };
 
   function route() {
+    homeMap?.remove();
+    homeMap = null;
     const h = location.hash.replace(/^#\/?/, "");
     window.scrollTo(0, 0);
     if (h.startsWith("b/")) return building(decodeURIComponent(h.slice(2)));

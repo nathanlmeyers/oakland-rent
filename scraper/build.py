@@ -230,6 +230,7 @@ def build() -> dict:
     db = {
         "meta": {"area": "Downtown Oakland", "first": dates[0], "last": last_date, "dates": dates,
                  "units_now": len(last_rows), "buildings_now": len(by_building_now), "cadence": "weekly",
+                 "core_neighborhoods": CORE_NEIGHBORHOODS,
                  "neighborhoods": [n for n in NEIGHBORHOOD_ORDER if n in nb_now],
                  # Tracked-area boxes for the map: [west, south, east, north].
                  "archive": [{"date": a["date"], "source": a["source"], "site": a.get("site", "zillow"), "url": a["url"], "buildings": len(a["buildings"])} for a in archive],
