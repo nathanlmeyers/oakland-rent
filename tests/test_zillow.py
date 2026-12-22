@@ -27,6 +27,14 @@ def test_parse_building_units():
     assert all(u.available_from != "1970-01-01" for u in b.units)
 
 
+def test_parse_building_reads_the_leasing_platform():
+    page = '<script id="__NEXT_DATA__">{"building":{"floorPlans":[]%s}}</script>'
+    url = "/apartments/oakland-ca/test/B/"
+    assert parse_building(page % ',"rentalFeedId":"RentCafe"', url).feed == "RentCafe"
+    assert parse_building(page % ',"rentalFeedId":null', url).feed is None
+    assert parse_building(page % "", url).feed is None
+
+
 def test_unit_number_hides_feed_ids():
     from scraper.zillow import _unit_number
     assert _unit_number("Unit 0-321", "0-321") == "0-321"
