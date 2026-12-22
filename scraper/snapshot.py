@@ -89,6 +89,20 @@ def previous_building_ids(today: str) -> set[str]:
     return {json.loads(line)["building_id"] for line in earlier[-1].read_text().splitlines() if line.strip()}
 
 
+def note_unlisted(entry: dict, today: str, b: Building, had_units: bool) -> None:
+    """Record on the registry entry that a building stopped publishing units while still advertising.
+
+    Its units were withheld from the feed, which says nothing about whether they were rented.
+    """
+    dates = set(entry.get("unlisted_dates", [])) - {today}
+    if had_units and b.advertised and not b.units:
+        dates.add(today)
+    if dates:
+        entry["unlisted_dates"] = sorted(dates)
+    else:
+        entry.pop("unlisted_dates", None)
+
+
 def _row(today: str, bid: str, nb: str, u: Unit, url: str) -> dict:
     d = asdict(u)
     d.update(date=today, source="zillow", building_id=bid, neighborhood=nb, url=url)
@@ -133,7 +147,8 @@ def run(use_cache: bool = False, today: str | None = None, min_units: int = 50) 
     fetched, _ = fetch_buildings(list(building_cards.values()), fetch)
     # Both transport and parser failures must block false departures. Protect a
     # same-day snapshot too, in case a scheduled run is retried.
-    had_units = previous_building_ids(today)
+    listed_before = previous_building_ids(today)
+    had_units = set(listed_before)
     existing = SNAPSHOT_DIR / f"{today}.jsonl"
     if existing.exists():
         had_units.update(json.loads(line)["building_id"] for line in existing.read_text().splitlines() if line.strip())
@@ -159,6 +174,7 @@ def run(use_cache: bool = False, today: str | None = None, min_units: int = 50) 
             name=b.name, slug=slugify(b.name), address=b.address, lat=lat, lng=lng, neighborhood=nb,
             url=b.url, source="zillow", unit_count=b.unit_count, last_seen=today,
         )
+        note_unlisted(entry, today, b, b.building_id in listed_before)
         rows.extend(_row(today, b.building_id, nb, u, b.url) for u in b.units)
         log.info("%-40s %3d units", b.name[:40], len(b.units))
 

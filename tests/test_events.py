@@ -50,3 +50,16 @@ def test_units_in_a_newly_tracked_neighborhood_are_baseline():
         ("2026-12-14", "W:1"): True,   # West Oakland's first snapshot
         ("2026-12-21", "W:2"): False,  # real new listing once the area has a baseline
     }
+
+
+def test_building_that_stops_publishing_units_is_unlisted_not_rented():
+    s = [
+        snap("2026-12-14", **{"A:1": 2600, "A:2": 3300, "B:1": 2000, "B:2": 2100, "C:1": 1900}),
+        snap("2026-12-21", **{"X:1": 1000}),
+        snap("2026-12-28", **{"X:1": 1000, "A:1": 2600}),
+    ]
+    evs = diff_events(s, {"A": ["2026-12-21"], "C": ["2026-12-21"]})
+    assert {e["unit_key"] for e in kinds(evs, "unlisted")} == {"A:1", "A:2"}
+    # B's page was offline, and C only had one unit to begin with.
+    assert {e["unit_key"] for e in kinds(evs, "rented")} == {"B:1", "B:2", "C:1"}
+    assert [e["unit_key"] for e in kinds(evs, "relisted")] == ["A:1"]

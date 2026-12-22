@@ -24,7 +24,7 @@ neighborhood, and a page per building and per unit with full price history.
    `data/snapshots/YYYY-MM-DD.jsonl` and keeps the building registry in `data/buildings.json`.
    Anything outside the neighborhood boxes in `geo.py` is dropped.
 3. **Diff + build** — `scraper/events.py` compares consecutive snapshots per unit (cut, increase,
-   new, rented, relisted) and `scraper/build.py` writes everything the site needs to
+   new, rented, unlisted, relisted) and `scraper/build.py` writes everything the site needs to
    `site/data/db.json`.
 4. **Publish** — `.github/workflows/weekly.yml` runs Monday mornings, commits the new snapshot, and
    deploys `site/` to GitHub Pages. The site is plain HTML/JS with no build step.
@@ -77,5 +77,9 @@ parser without spending credits.
   2026-12-10 median from 2026-10-15 with only their buildings and sizes gave no change, against a
   real fall of $206, so they cannot carry the median.
 - "Rented" means a unit disappeared from the feed between snapshots. It may also have been pulled.
+- "Unlisted" means a building with at least two listed units dropped to none while its Zillow page was still
+  advertising floor plans, so the landlord stopped publishing units and nothing is known about whether they
+  rented. The dates are kept as `unlisted_dates` in `data/buildings.json`, recorded from 2026-12-21 on; these
+  units are not counted as rented.
 - Prices are the advertised asking rent including required monthly fees where Zillow reports
   them; the base rent is kept alongside.

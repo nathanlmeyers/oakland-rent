@@ -78,3 +78,25 @@ def test_confirmed_empty_building_can_leave_feed(tmp_path, monkeypatch):
     monkeypatch.setattr(snap, "fetch_html", lambda *args, **kwargs: html)
     assert snap.run(today="2026-12-14", min_units=0) == 0
     assert (tmp_path / "2026-12-14.jsonl").read_text() == ""
+
+
+def test_advertised_building_without_units_is_recorded_as_unlisted(tmp_path, monkeypatch):
+    monkeypatch.setattr(snap, "SNAPSHOT_DIR", tmp_path)
+    monkeypatch.setattr(snap, "BUILDINGS_FILE", tmp_path / "buildings.json")
+    (tmp_path / "2026-12-14.jsonl").write_text('{"building_id": "HIDDEN"}\n{"building_id": "OFF"}\n')
+    monkeypatch.setattr(snap, "discover", lambda use_cache: [card("HIDDEN"), card("OFF"), card("ALWAYSEMPTY")])
+    page = '<script id="__NEXT_DATA__">{"building":%s}</script>'
+    live = page % '{"buildingType":"FOR_RENT","floorPlans":[{"beds":1,"units":null}]}'
+    off = page % '{"buildingType":"OFFLINE","floorPlans":null}'
+    monkeypatch.setattr(snap, "fetch_html", lambda url, **kwargs: off if "/OFF/" in url else live)
+
+    def dates():
+        return {b["id"]: b.get("unlisted_dates") for b in json.loads(snap.BUILDINGS_FILE.read_text())}
+
+    assert snap.run(today="2026-12-21", min_units=0) == 0
+    assert dates() == {"HIDDEN": ["2026-12-21"], "OFF": None, "ALWAYSEMPTY": None}
+
+    # A second run on the same day that does find units takes the mark back.
+    live = page % '{"buildingType":"FOR_RENT","floorPlans":[{"beds":1,"units":[{"unitNumber":"1","price":2000}]}]}'
+    assert snap.run(today="2026-12-21", min_units=0) == 0
+    assert dates()["HIDDEN"] is None

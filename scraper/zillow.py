@@ -61,6 +61,7 @@ class Building:
     url: str
     unit_count: int | None
     units: list[Unit]
+    advertised: bool = False  # the page still markets floor plans, whether or not it lists units
 
 
 def next_data(html: str) -> dict[str, Any]:
@@ -245,4 +246,5 @@ def parse_building(html: str, url: str) -> Building:
         url=BASE + (b.get("bdpUrl") or url.replace(BASE, "")),
         unit_count=_int(b.get("unitCount") or next(_find(d, "unitCount"), None)),
         units=units,
+        advertised=b.get("buildingType") != "OFFLINE" and bool(b.get("floorPlans")),
     )

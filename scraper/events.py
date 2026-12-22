@@ -1,15 +1,18 @@
 """Diff consecutive snapshots into per-unit price events.
 
-Event kinds: new, cut, increase, rented (disappeared), relisted. `lowest_yet` marks a cut that is the
+Event kinds: new, cut, increase, rented (disappeared), unlisted (disappeared because the whole building
+stopped publishing units while still advertising), relisted. `lowest_yet` marks a cut that is the
 lowest price ever observed for that unit.
 """
 from __future__ import annotations
 
 import json
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from .identity import UnitIndex
+
+UNLISTED_MIN_UNITS = 2  # a building's only listed unit leaving is an ordinary rental
 
 
 def load_snapshots(snapshot_dir: Path, *, index: UnitIndex | None = None) -> list[tuple[str, dict[str, dict]]]:
@@ -31,8 +34,14 @@ def unit_histories(snapshots: list[tuple[str, dict[str, dict]]]) -> dict[str, li
     return hist
 
 
-def diff_events(snapshots: list[tuple[str, dict[str, dict]]]) -> list[dict]:
-    """Compute events between each consecutive pair of snapshots (plus `new` for the first)."""
+def diff_events(snapshots: list[tuple[str, dict[str, dict]]],
+                unlisted: dict[str, list[str]] | None = None) -> list[dict]:
+    """Compute events between each consecutive pair of snapshots (plus `new` for the first).
+
+    `unlisted` maps a building id to the snapshot dates on which it was still advertised but had
+    stopped publishing units.
+    """
+    unlisted = unlisted or {}
     events: list[dict] = []
     lowest: dict[str, int] = {}
     ever_seen: set[str] = set()
@@ -61,10 +70,13 @@ def diff_events(snapshots: list[tuple[str, dict[str, dict]]]) -> list[dict]:
             lowest[k] = min(lowest.get(k, p), p)
             ever_seen.add(k)
         if prev_date is not None:
+            listed_before = Counter(r["building_id"] for r in prev.values())
             for k, r in prev.items():
                 if k not in rows:
+                    bid = r["building_id"]
+                    withheld = d in unlisted.get(bid, ()) and listed_before[bid] >= UNLISTED_MIN_UNITS
                     events.append({"date": d, "unit_key": k, "building_id": r["building_id"], "price": r["price"],
-                                   "kind": "rented", "last_seen": prev_date})
+                                   "kind": "unlisted" if withheld else "rented", "last_seen": prev_date})
         covered |= added
         prev, prev_date = rows, d
     return events
