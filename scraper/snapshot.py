@@ -174,6 +174,8 @@ def run(use_cache: bool = False, today: str | None = None, min_units: int = 50) 
             name=b.name, slug=slugify(b.name), address=b.address, lat=lat, lng=lng, neighborhood=nb,
             url=b.url, source="zillow", unit_count=b.unit_count, last_seen=today,
         )
+        if b.feed:  # an offline page names no feed; keep the last one seen
+            entry["feed"] = b.feed
         note_unlisted(entry, today, b, b.building_id in listed_before)
         rows.extend(_row(today, b.building_id, nb, u, b.url) for u in b.units)
         log.info("%-40s %3d units", b.name[:40], len(b.units))

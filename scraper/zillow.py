@@ -62,6 +62,7 @@ class Building:
     unit_count: int | None
     units: list[Unit]
     advertised: bool = False  # the page still markets floor plans, whether or not it lists units
+    feed: str | None = None  # leasing platform that supplies the listing, e.g. "RentCafe" or "Appfolio"
 
 
 def next_data(html: str) -> dict[str, Any]:
@@ -247,4 +248,5 @@ def parse_building(html: str, url: str) -> Building:
         unit_count=_int(b.get("unitCount") or next(_find(d, "unitCount"), None)),
         units=units,
         advertised=b.get("buildingType") != "OFFLINE" and bool(b.get("floorPlans")),
+        feed=b["rentalFeedId"].strip() or None if isinstance(b.get("rentalFeedId"), str) else None,
     )

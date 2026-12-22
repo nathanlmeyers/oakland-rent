@@ -81,5 +81,8 @@ parser without spending credits.
   advertising floor plans, so the landlord stopped publishing units and nothing is known about whether they
   rented. The dates are kept as `unlisted_dates` in `data/buildings.json`, recorded from 2026-12-21 on; these
   units are not counted as rented.
+- `feed` in `data/buildings.json` is the leasing platform Zillow names as the source of a building's
+  listing (`RentCafe`, `PropertySolutions` for Entrata, `Appfolio`, `Postlets` for Zillow's own tool),
+  recorded from 2026-12-28 on. The site does not use it; it is there to size up reading landlords' own pages.
 - Prices are the advertised asking rent including required monthly fees where Zillow reports
   them; the base rent is kept alongside.

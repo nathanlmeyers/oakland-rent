@@ -100,3 +100,23 @@ def test_advertised_building_without_units_is_recorded_as_unlisted(tmp_path, mon
     live = page % '{"buildingType":"FOR_RENT","floorPlans":[{"beds":1,"units":[{"unitNumber":"1","price":2000}]}]}'
     assert snap.run(today="2026-12-21", min_units=0) == 0
     assert dates()["HIDDEN"] is None
+
+
+def test_leasing_platform_is_kept_in_the_registry(tmp_path, monkeypatch):
+    monkeypatch.setattr(snap, "SNAPSHOT_DIR", tmp_path)
+    monkeypatch.setattr(snap, "BUILDINGS_FILE", tmp_path / "buildings.json")
+    monkeypatch.setattr(snap, "discover", lambda use_cache: [card("B")])
+    page = '<script id="__NEXT_DATA__">{"building":%s}</script>'
+    html = page % '{"rentalFeedId":"RentCafe","floorPlans":[{"beds":1,"units":[{"unitNumber":"1","price":2000}]}]}'
+    monkeypatch.setattr(snap, "fetch_html", lambda *args, **kwargs: html)
+
+    def feed():
+        return json.loads(snap.BUILDINGS_FILE.read_text())[0].get("feed")
+
+    assert snap.run(today="2026-12-21", min_units=0) == 0
+    assert feed() == "RentCafe"
+
+    # A page that names no feed, such as an offline building, leaves the last one in place.
+    html = page % '{"buildingType":"OFFLINE","floorPlans":null}'
+    assert snap.run(today="2026-12-28", min_units=0) == 0
+    assert feed() == "RentCafe"
