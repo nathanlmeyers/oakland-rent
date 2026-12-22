@@ -147,13 +147,16 @@ def build() -> dict:
 
     # --- events (enriched) ---
     # Initial observations belong in the price histories, outside the change feed.
-    events = [e for e in diff_events(snapshots) if not e.get("baseline")]
+    unlisted_dates = {bid: b["unlisted_dates"] for bid, b in registry.items() if b.get("unlisted_dates")}
+    events = [e for e in diff_events(snapshots, unlisted_dates) if not e.get("baseline")]
+    # How each unit no longer listed left the feed the last time it did.
+    gone = {e["unit_key"]: e["kind"] for e in events if e["kind"] in ("rented", "unlisted")}
     for e in events:
         u = units[e["unit_key"]]
         b = registry.get(e["building_id"], {})
         e.update(building=b.get("name"), slug=b.get("slug"), nb=b.get("neighborhood"), n=u["n"],
                  beds=u["beds"], sqft=u["sqft"], delta=(e["price"] - e["from"]) if "from" in e else 0)
-    kind_rank = {"cut": 0, "increase": 1, "new": 2, "relisted": 3, "rented": 4}
+    kind_rank = {"cut": 0, "increase": 1, "new": 2, "relisted": 3, "rented": 4, "unlisted": 5}
     events.sort(key=lambda e: (e["date"], -kind_rank[e["kind"]], abs(e.get("delta", 0)), e["unit_key"]), reverse=True)
 
     # --- series ---
@@ -209,7 +212,9 @@ def build() -> dict:
         now_rows = by_building_now.get(bid, [])
         b_units = sorted((k for k, u in units.items() if u["b"] == bid), key=lambda k: (units[k]["now"] is None, units[k]["now"] or 0))
         b_events = [e for e in recent if e["building_id"] == bid]
-        rented = sorted((k for k in b_units if not units[k]["active"]), key=lambda k: units[k]["last"], reverse=True)
+        left = sorted((k for k in b_units if not units[k]["active"]), key=lambda k: units[k]["last"], reverse=True)
+        rented = [k for k in left if gone.get(k) != "unlisted"]
+        unlisted = [k for k in left if gone.get(k) == "unlisted"]
         med_now = medians_by_size(now_rows)
         med_prev = medians_by_size(by_building_prev.get(bid, [])) if prev_week_rows is not None else {s: None for s in SIZES}
         nb_med = nb_now.get(b.get("neighborhood"), {})
@@ -217,12 +222,12 @@ def build() -> dict:
             "id": bid, "slug": b["slug"], "name": b["name"], "address": b["address"], "lat": b["lat"], "lng": b["lng"],
             "nb": b.get("neighborhood"), "url": b["url"], "first_seen": b.get("first_seen"), "single": b.get("single", False),
             "units_now": len(now_rows), "min_price": min((r["price"] for r in now_rows), default=None),
-            "stats30": {k: sum(1 for e in b_events if e["kind"] == k) for k in ("cut", "increase", "rented", "new")},
+            "stats30": {k: sum(1 for e in b_events if e["kind"] == k) for k in ("cut", "increase", "rented", "unlisted", "new")},
             "med": med_now, "med_prev": med_prev, "nb_med": nb_med,
             # Net like-for-like price change over the last 30 days, among apartments still listed.
             "net30": sum(e["delta"] for e in b_events if e["kind"] in ("cut", "increase") and units[e["unit_key"]]["active"]),
             "floor": floor.get(bid, []),
-            "units": b_units, "rented": rented[:10],
+            "units": b_units, "rented": rented[:10], "unlisted": unlisted,
             "sizes": Counter(size_of(r.get("beds")) for r in now_rows),
         })
     buildings.sort(key=lambda b: (NEIGHBORHOOD_ORDER.index(b["nb"]) if b["nb"] in NEIGHBORHOOD_ORDER else 99, b["name"]))
@@ -236,7 +241,7 @@ def build() -> dict:
                  "archive": [{"date": a["date"], "source": a["source"], "site": a.get("site", "zillow"), "url": a["url"], "buildings": len(a["buildings"])} for a in archive],
                  "areas": [{"name": n, "box": [w, s_, e, n_]} for n, w, s_, e, n_ in NEIGHBORHOODS]},
         "series": series, "series_all": series_all, "series_nb": series_nb, "series_est": series_est, "counts": counts_series,
-        "stats30": {k: stats30.get(k, 0) for k in ("cut", "increase", "rented", "new", "relisted")},
+        "stats30": {k: stats30.get(k, 0) for k in ("cut", "increase", "rented", "unlisted", "new", "relisted")},
         "highlights": highlights, "nb_now": nb_now, "nb_counts": nb_now_counts,
         "events": events, "buildings": buildings, "units": units,
         # Keep existing links to superseded feed IDs working.

@@ -33,7 +33,7 @@ def test_build_two_snapshots(tmp_path, monkeypatch):
     db = build_mod.build()
     assert db["meta"]["dates"] == ["2026-10-15", "2026-10-22"] and db["meta"]["units_now"] == 3
     assert db["series"]["2026-10-15"]["all"] == 3000 and db["series"]["2026-10-22"]["1"] == 2800
-    assert db["stats30"] == {"cut": 1, "increase": 1, "rented": 1, "new": 1, "relisted": 0}  # baseline units are not "new"
+    assert db["stats30"] == {"cut": 1, "increase": 1, "rented": 1, "unlisted": 0, "new": 1, "relisted": 0}  # baseline units are not "new"
     assert db["highlights"]["biggest_cut"]["unit_key"] == "B1:1" and db["highlights"]["cheapest_new"]["unit_key"] == "B2:2"
     u = db["units"]["B1:2"]
     assert u["active"] is False and u["now"] is None and u["last"] == "2026-10-15"
@@ -130,3 +130,23 @@ def test_snapshot_gap_latest_change_and_most_recent_departures(tmp_path, monkeyp
     assert "last_change" not in db["units"]["B1:13"]
     assert all(not e.get("baseline") for e in db["events"])
     assert [e["unit_key"] for e in db["events"] if e["kind"] == "new"] == ["B1:13"]
+
+
+def test_unlisted_units_are_kept_out_of_rented(tmp_path, monkeypatch):
+    snaps = tmp_path / "snapshots"
+    snaps.mkdir()
+    monkeypatch.setattr(build_mod, "SNAPSHOT_DIR", snaps)
+    monkeypatch.setattr(build_mod, "SITE_DATA", tmp_path / "db.json")
+    monkeypatch.setattr(build_mod, "BUILDINGS_FILE", tmp_path / "registry.json")
+    monkeypatch.setattr(build_mod, "ARCHIVE_DIR", tmp_path / "no-archive")
+    b = {"address": "1 Main", "lat": 37.8, "lng": -122.27, "neighborhood": "Downtown", "url": "u", "first_seen": "2026-12-07"}
+    build_mod.BUILDINGS_FILE.write_text(json.dumps([{**b, "id": "B1", "slug": "b1", "name": "B1", "unlisted_dates": ["2026-12-21"]},
+                                                    {**b, "id": "B2", "slug": "b2", "name": "B2"}]))
+    write_snap("2026-12-07", snaps, [row("2026-12-07", f"B1:{i}", 3000) for i in (1, 2, 3)] + [row("2026-12-07", "B2:1", 2000, bid="B2")])
+    write_snap("2026-12-14", snaps, [row("2026-12-14", f"B1:{i}", 3000) for i in (1, 2)] + [row("2026-12-14", "B2:1", 2000, bid="B2")])
+    write_snap("2026-12-21", snaps, [row("2026-12-21", "B2:1", 2000, bid="B2")])
+    db = build_mod.build()
+    assert db["stats30"]["rented"] == 1 and db["stats30"]["unlisted"] == 2
+    b1 = next(x for x in db["buildings"] if x["id"] == "B1")
+    assert b1["rented"] == ["B1:3"] and sorted(b1["unlisted"]) == ["B1:1", "B1:2"]
+    assert b1["stats30"]["rented"] == 1 and b1["stats30"]["unlisted"] == 2

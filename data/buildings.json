@@ -3616,7 +3616,10 @@
   "url": "https://www.zillow.com/apartments/oakland-ca/alexan-webster/CjrW32/",
   "source": "zillow",
   "unit_count": 234,
-  "last_seen": "2026-12-21"
+  "last_seen": "2026-12-21",
+  "unlisted_dates": [
+   "2026-12-21"
+  ]
  },
  {
   "id": "CkBSCT",

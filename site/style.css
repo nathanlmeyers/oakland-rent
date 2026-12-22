@@ -151,7 +151,7 @@ tr.link{cursor:pointer}tr.link:hover{background:var(--wash)}
 .ev:hover{background:var(--wash);text-decoration:none}
 .ev .chg{white-space:nowrap}
 .ev.cut .chg{color:var(--red)}
-.ev.rented,.ev.rented .un{color:var(--faint)}
+.ev.rented,.ev.rented .un,.ev.unlisted,.ev.unlisted .un{color:var(--faint)}
 .ev .price{text-align:right;white-space:nowrap}
 .ev .price s{color:var(--faint)}
 .more{margin:18px 0 0}
